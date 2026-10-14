@@ -1,0 +1,475 @@
+import express from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import dotenv from 'dotenv';
+import { GoogleGenAI } from '@google/genai';
+import { generateLocalFallbackRecipes } from './src/utils/recipeFallback';
+import { checkFoodConflicts } from './src/utils/foodConflicts';
+import { enrichRecipeWithCalories, isRecipeLowCalorie } from './src/utils/calorieCalculator';
+import { safeParseJson } from './src/utils/safeJson';
+
+dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+const PORT = Number(process.env.PORT) || 3000;
+
+// Allow payloads with base64 photos
+app.use(express.json({ limit: '25mb' }));
+
+// 1. Initialize Google GenAI
+const ai = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
+  httpOptions: {
+    headers: {
+      'User-Agent': 'aistudio-build',
+    },
+  },
+});
+
+// Helper to sanitize base64 strings
+function sanitizeBase64(dataUrl: string): { data: string; mimeType: string } {
+  const match = dataUrl.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,(.+)$/);
+  if (match) {
+    return {
+      mimeType: match[1],
+      data: match[2],
+    };
+  }
+  return {
+    mimeType: 'image/jpeg',
+    data: dataUrl,
+  };
+}
+
+// 2. Google Gemini Caller (Official @google/genai SDK)
+async function callGemini(params: {
+  systemPrompt?: string;
+  userPrompt: string;
+  imageBase64?: string;
+  mimeType?: string;
+  model?: string;
+}): Promise<string> {
+  // Ordered sequence of capable official Gemini models as defined in gemini-api skill:
+  // Starts with high-availability gemini-flash-latest, followed by 3.1-flash-lite and 3.8-flash
+  const defaultGeminiOrder = [
+    'gemini-flash-latest',
+    'gemini-3.1-flash-lite',
+    'gemini-3.8-flash',
+    'gemini-4-argon',
+  ];
+
+  let candidateModels: string[];
+  if (params.model && params.model.startsWith('gemini')) {
+    candidateModels = [...new Set([params.model, ...defaultGeminiOrder])];
+  } else {
+    candidateModels = defaultGeminiOrder;
+  }
+
+  const parts: any[] = [];
+
+  if (params.imageBase64) {
+    const { data: cleanBase64, mimeType } = sanitizeBase64(params.imageBase64);
+    parts.push({
+      inlineData: {
+        mimeType: mimeType || 'image/jpeg',
+        data: cleanBase64,
+      },
+    });
+  }
+  parts.push({ text: params.userPrompt });
+
+  let lastError: any = null;
+  for (const model of candidateModels) {
+    try {
+      console.log(`[Google Gemini] Requesting generation via ${model}...`);
+      const generatePromise = ai.models.generateContent({
+        model,
+        contents: { parts },
+        config: {
+          systemInstruction: params.systemPrompt,
+          responseMimeType: 'application/json',
+          abortSignal: AbortSignal.timeout(25000),
+        },
+      });
+      const response = await generatePromise;
+      if (response.text) {
+        console.log(`[Google Gemini] Successfully generated recipe with ${model}`);
+        return response.text;
+      }
+    } catch (err: any) {
+      lastError = err;
+      const is503 = err?.status === 503 || String(err).includes('503') || String(err).includes('high demand');
+      const is429 = err?.status === 429 || String(err).includes('429') || String(err).includes('quota') || String(err).includes('RESOURCE_EXHAUSTED');
+      
+      if (is503) {
+        console.log(`[Google Gemini] Model ${model} is experiencing temporary high demand. Cascading to next candidate...`);
+        // Brief 300ms pause to let transient traffic settle before next candidate
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      } else if (is429) {
+        console.log(`[Google Gemini] Model ${model} free-tier limit reached. Cascading to next candidate...`);
+      } else {
+        console.log(`[Google Gemini] Model ${model} deferred. Cascading to next candidate...`);
+      }
+    }
+  }
+  throw lastError || new Error('All Gemini candidate models were unavailable');
+}
+
+// Unified AI Dispatcher: Exclusively uses Google Gemini
+async function dispatchAICall(params: {
+  systemPrompt?: string;
+  userPrompt: string;
+  imageBase64?: string;
+  mimeType?: string;
+  preferredProvider?: string;
+  model?: string;
+}): Promise<string> {
+  const targetModel = params.model && params.model.startsWith('gemini')
+    ? params.model
+    : 'gemini-flash-latest';
+
+  return await callGemini({
+    systemPrompt: params.systemPrompt,
+    userPrompt: params.userPrompt,
+    imageBase64: params.imageBase64,
+    mimeType: params.mimeType,
+    model: targetModel,
+  });
+}
+
+// Endpoint: AI Engine Info & status
+app.get(['/api/engine-status', '/engine-status'], (req, res) => {
+  const hasGemini = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim());
+
+  res.json({
+    activeProvider: 'gemini',
+    hasGemini,
+    defaultModel: 'gemini-flash-latest',
+    availableModels: [
+      { id: 'gemini-flash-latest', label: 'Google Gemini Flash (Recommended ⚡)', provider: 'Google Cloud' },
+      { id: 'gemini-3.1-flash-lite', label: 'Google Gemini 3.1 Flash Lite (High Speed 🚀)', provider: 'Google Cloud' },
+      { id: 'gemini-3.8-flash', label: 'Google Gemini 3.8 Flash (Deep Recipe Polish 🍲)', provider: 'Google Cloud' },
+      { id: 'gemini-4-argon', label: 'Google Gemini 4 Argon (Master Culinary Reasoning 🧠)', provider: 'Google Cloud' },
+    ],
+  });
+});
+
+// 1. Analyze kitchen photo to detect ingredients
+app.post(['/api/recipe/analyze-photo', '/recipe/analyze-photo'], async (req, res) => {
+  try {
+    const { imageBase64, mimeType = 'image/jpeg', model } = req.body;
+
+    if (!imageBase64) {
+      return res.status(400).json({ error: 'Image is required' });
+    }
+
+    const systemPrompt = `You are a culinary computer vision expert and master chef of Myanmar and Asian gastronomy.
+Analyze photos of kitchen pantries, countertops, refrigerators, and market baskets.
+Accurately identify all raw food materials, meats, seafood, eggs, produce, herbs, and condiments.`;
+
+    const userPrompt = `
+Examine this kitchen photo with high culinary precision.
+Identify all visible food ingredients, vegetables, meats, seafood, eggs, herbs, condiments, or pantry items.
+Provide the Burmese name (မြန်မာအမည်) and English name.
+Return ONLY valid JSON matching this schema:
+{
+  "detectedIngredients": [
+    {
+      "nameMy": "မြန်မာအမည် (ဥပမာ- ကြက်ဥ၊ ခရမ်းချဉ်သီး၊ ကန်စွန်းရွက်)",
+      "nameEn": "English name (e.g. Eggs, Tomatoes, Water spinach)",
+      "category": "အသားငါး / အသီးအရွက် / ဟင်းခတ်အမွှေးအကြိုင် / ကောက်ပဲသီးနှံ / အခြား",
+      "freshnessOrState": "လတ်ဆတ် / ချက်ရန်အဆင်သင့် / စသည်"
+    }
+  ],
+  "pantrySummary": "မီးဖိုချောင်ထဲရှိ ပစ္စည်းများကို သုံးသပ်ချက် (Burmese summary of what ingredients are available in the kitchen)"
+}
+Return valid JSON only.
+`;
+
+    const text = await dispatchAICall({
+      systemPrompt,
+      userPrompt,
+      imageBase64,
+      mimeType,
+      model,
+    });
+
+    const result = safeParseJson(text) || { detectedIngredients: [] };
+
+    return res.json(result);
+  } catch (err: any) {
+    console.error('Error analyzing photo:', err);
+    return res.status(500).json({
+      error: 'ဓာတ်ပုံမှ ဟင်းချက်ပစ္စည်းများကို ဖတ်ရှုရာတွင် အဆင်မပြေဖြစ်သွားပါသည်။ ပြန်လည်ကြိုးစားပေးပါ။',
+      details: err?.message || String(err),
+    });
+  }
+});
+
+// 2. Generate detailed step-by-step recipes with Master Chef Prompt
+app.post(['/api/recipe/generate', '/recipe/generate'], async (req, res) => {
+  console.log('[API] /api/recipe/generate called. Request body received, ingredients count:', req.body?.ingredients?.length);
+  try {
+    const {
+      ingredients = [],
+      pantryStaples = [],
+      imageBase64,
+      mimeType = 'image/jpeg',
+      cuisineType = 'အားလုံး',
+      countryOrigin = 'all',
+      cookingTimeMax = 'မည်သည့်အချိန်မဆို',
+      servings = 2,
+      dietary = '',
+      language = 'my',
+      model,
+    } = req.body;
+
+    const ingredientsListStr = Array.isArray(ingredients) ? ingredients.join(', ') : String(ingredients);
+    const pantryStaplesStr = Array.isArray(pantryStaples) ? pantryStaples.join(', ') : String(pantryStaples);
+
+    const countryLabels: Record<string, string> = {
+      all: 'International & Multi-Country Cuisines (Myanmar, Thailand, China, Cambodia, Laos, Spain, etc.)',
+      my: 'Authentic Myanmar / Burmese Home Cooking (မြန်မာဟင်း)',
+      th: 'Authentic Thai Cuisine (อาหารไทย - e.g. Tom Yum, Pad Kra Pao, Curries)',
+      zh: 'Authentic Chinese Gastronomy (中华料理 - e.g. Sichuan Mapo, Stir-fries, Cantonese)',
+      km: 'Authentic Cambodian / Khmer Cuisine (ម្ហូបខ្មែរ - e.g. Fish Amok, Lok Lak, Kroeung curries)',
+      lo: 'Authentic Lao Cuisine (ອາຫານລາວ - e.g. Larb, Tam Mak Hoong, Steamed herbs)',
+      es: 'Authentic Spanish Cuisine (Cocina Española - e.g. Paella, Tortilla Española, Tapas)',
+      fusion: 'Creative International & Asian Fusion Cuisine',
+    };
+
+    const targetCountryDesc = countryLabels[countryOrigin] || countryLabels.all;
+
+    const systemPrompt = `You are a world-class International Culinary Master Chef and food safety scholar.
+You have encyclopedic knowledge of traditional home cooking across Southeast Asia and the world:
+- Myanmar (အိမ်ချက်မြန်မာဟင်း၊ ဆီပြန်ဟင်း၊ ဟင်းခါး၊ အသုပ်၊ ရှမ်း၊ ရခိုင်၊ မွန်)
+- Thailand (อาหารไทย: Tom Yum, Holy basil stir-fries, fragrant curries)
+- China (中华料理: Sichuan, Cantonese, wok hei stir-fries, Mapo tofu, dumplings)
+- Cambodia (ម្ហូបខ្មែរ: Fish Amok, Lok Lak, Kroeung aromatic pastes)
+- Laos (ອາຫານລາວ: Larb, Khao Khoua toasted rice herb salads, Mok)
+- Spain (Cocina Española: Paella, Tortilla de patatas, Gambas al Ajillo)
+- Global Gastronomy & Dietary science.
+
+CRITICAL RESPONSIBILITIES:
+1. CULINARY AUTHENTICITY: Follow the requested country cuisine preference: ${targetCountryDesc}.
+2. FOOD SAFETY & TRADITIONAL INCOMPATIBILITY WARNINGS (ဓာတ်ဆန့်ကျင်/မတည့်သော အစားအစာများ):
+   Carefully scrutinize the ingredients for toxic, allergenic, or contraindicated pairs in traditional medicine and dietary science:
+   - Mushrooms + Bamboo shoots (မှို + မျှစ်: severe digestive toxicity/nausea)
+   - Eggs + Honey (ကြက်ဥ + ပျားရည်: indigestion/bloating)
+   - Milk + Sour/Citrus/Roselle (နို့ + သံပရာ/ချဉ်ပေါင်: curdling, severe stomach spasms)
+   - Watermelon + Milk (ဖရဲသီး + နို့: diarrhea, stomach disorder)
+   - Durian + Alcohol (ဒူးရင်းသီး + အရက်/ဘီယာ: ALDH inhibition, dangerous blood pressure spike)
+   - Sprouted/green potatoes (solanine poisoning)
+   - Shellfish/Peanuts/Gluten allergens.
+   If ANY contraindicated pairing or health hazard is found, provide explicit warnings in "foodConflictWarnings".
+3. LANGUAGE: All recipe titles, steps, and tips must be written fluently in the requested language: "${language}" (my: Burmese, en: English, th: Thai, zh: Chinese, km: Khmer, lo: Lao, es: Spanish). If Burmese (my) is chosen, use natural, appetizing Burmese prose.`;
+
+    const userPrompt = `
+KITCHEN SITUATION:
+- Ingredients available: ${ingredientsListStr || 'None specified in text (inspect attached photo)'}
+- Household Pantry Staples Available: ${pantryStaplesStr || 'Oil, Salt, Seasoning, Garlic, Onions, Soy sauce, Turmeric'}
+- Target Country / Cuisine: ${targetCountryDesc} (${countryOrigin})
+- Category / Dish Type: ${cuisineType}
+- Maximum Cooking Time: ${cookingTimeMax}
+- Number of Diners: ${servings} persons
+- Dietary / Allergies: ${dietary || 'None'}
+- Response Language: ${language}
+
+MISSION:
+1. Formulate 2 to 3 delicious, authentic recipes fitting the requested cuisine style (${targetCountryDesc}).
+2. Provide step-by-step instructions with timer minutes and chef tips.
+3. CALORIE & NUTRITION CALCULATION: Calculate precise calories per serving (e.g. "280 kcal"), nutritional values (protein, carbs, fat, fiber). If possible, include at least one healthy low-calorie recipe (< 350 kcal per serving).
+4. If any ingredients clash or are contraindicated, report them in "foodConflictWarnings".
+5. Assign appropriate country code ('my', 'th', 'zh', 'km', 'lo', 'es', etc.) and flag emoji to each recipe.
+
+OUTPUT FORMAT:
+Return strictly valid JSON with this exact structure (no markdown, no extra text):
+{
+  "detectedIngredients": [
+    {
+      "nameMy": "Local ingredient name",
+      "nameEn": "English ingredient name"
+    }
+  ],
+  "kitchenSummary": "Chef evaluation and advice in the target language",
+  "foodConflictWarnings": [
+    {
+      "severity": "high" or "medium" or "low",
+      "title": "Warning title in target language",
+      "description": "Explanation of the clash and safe advice in target language",
+      "ingredientsInvolved": ["ingredient 1", "ingredient 2"]
+    }
+  ],
+  "recipes": [
+    {
+      "id": "recipe-1",
+      "country": "th",
+      "countryName": "Thailand",
+      "countryFlag": "🇹🇭",
+      "titleMy": "Recipe name in Burmese",
+      "titleEn": "Recipe title in English",
+      "titleNative": "Original native title (e.g. ต้มยำกุ้ง)",
+      "tagline": "Appetizing description in target language",
+      "category": "Curry / Soup / Stir-fry",
+      "difficulty": "Easy / Medium / Hard",
+      "prepTimeMinutes": 10,
+      "cookTimeMinutes": 20,
+      "servings": ${servings},
+      "estimatedCalories": "350 kcal",
+      "pantryMatchScore": 95,
+      "mainIngredientsUsed": ["ingredient1", "ingredient2"],
+      "missingOrOptionalIngredients": ["optional herb"],
+      "ingredients": [
+        {
+          "itemMy": "Item in Burmese/target language",
+          "itemEn": "Item in English",
+          "amount": "Quantity",
+          "isPantryStaple": false,
+          "note": "Prep note"
+        }
+      ],
+      "steps": [
+        {
+          "stepNumber": 1,
+          "title": "Step title in target language",
+          "instruction": "Detailed instruction in target language",
+          "timerMinutes": 5,
+          "tip": "Helpful tip"
+        }
+      ],
+      "chefTips": "Master Chef secret technique in target language",
+      "nutritionHighlights": "Nutritional benefits in target language",
+      "flavorProfile": "Taste description (e.g. spicy, sour, aromatic)"
+    }
+  ]
+}
+`;
+
+    let text = '';
+    try {
+      text = await dispatchAICall({
+        systemPrompt,
+        userPrompt,
+        imageBase64,
+        mimeType,
+        model,
+      });
+    } catch (aiErr: any) {
+      console.log('[API] External AI generation deferred to local culinary engine:', aiErr?.message || aiErr);
+    }
+
+    let result: any = null;
+    if (text) {
+      result = safeParseJson(text);
+    }
+
+    // If AI failed or returned empty/invalid recipes, use rich recipe templates
+    if (!result || !result.recipes || !Array.isArray(result.recipes) || result.recipes.length === 0) {
+      console.log('[API] Formulating fallback recipes based on ingredients...');
+      result = generateLocalFallbackRecipes({
+        ingredients: Array.isArray(ingredients) && ingredients.length > 0 ? ingredients : ['ကြက်သား', 'အာလူး'],
+        pantryStaples: Array.isArray(pantryStaples) ? pantryStaples : [],
+        cuisineType,
+        countryOrigin,
+        servings,
+        language: language as any,
+      });
+    }
+
+    // Double check food clash warnings on the final result
+    const localConflicts = checkFoodConflicts(ingredients, language as any);
+    if (localConflicts.length > 0) {
+      const existing = result.foodConflictWarnings || [];
+      const merged = [...existing];
+      for (const lc of localConflicts) {
+        if (!merged.some((m: any) => m.title === lc.title)) {
+          merged.push(lc);
+        }
+      }
+      result.foodConflictWarnings = merged;
+      // Also propagate to individual recipes if not present
+      if (Array.isArray(result.recipes)) {
+        result.recipes.forEach((r: any) => {
+          if (!r.foodConflictWarnings || r.foodConflictWarnings.length === 0) {
+            r.foodConflictWarnings = merged;
+          }
+        });
+      }
+    }
+
+    // Always calculate and enrich recipes with accurate nutritional metrics
+    if (Array.isArray(result.recipes)) {
+      result.recipes = result.recipes.map((r: any) => enrichRecipeWithCalories(r));
+      result.lowCalorieRecipes = result.recipes.filter((r: any) => isRecipeLowCalorie(r));
+    }
+
+    return res.json(result);
+  } catch (err: any) {
+    console.error('Error generating recipes:', err);
+    try {
+      const {
+        ingredients = ['ကြက်သား', 'အာလူး'],
+        pantryStaples = [],
+        cuisineType = 'အားလုံး',
+        countryOrigin = 'all',
+        servings = 2,
+        language = 'my',
+      } = req.body || {};
+      const fallbackResult = generateLocalFallbackRecipes({
+        ingredients: Array.isArray(ingredients) && ingredients.length > 0 ? ingredients : ['ကြက်သား', 'အာလူး'],
+        pantryStaples: Array.isArray(pantryStaples) ? pantryStaples : [],
+        cuisineType,
+        countryOrigin,
+        servings,
+        language: language as any,
+      });
+      return res.json(fallbackResult);
+    } catch {
+      return res.status(500).json({
+        error: 'ဟင်းချက်နည်း ဖန်တီးရာတွင် အခက်အခဲရှိသွားပါသည်။ ပြန်လည်စမ်းသပ်ပေးပါ။',
+        details: err?.message || String(err),
+      });
+    }
+  }
+});
+
+// Health check
+app.get(['/api/health', '/health'], (req, res) => {
+  res.json({
+    status: 'ok',
+    engine: 'Google Gemini Native',
+    geminiKeyConfigured: Boolean(process.env.GEMINI_API_KEY),
+    time: new Date().toISOString(),
+  });
+});
+
+async function startServer() {
+  const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+
+  if (!isProduction) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    app.use(express.static(path.resolve(__dirname, 'dist')));
+    app.get('*', (req, res) => {
+      res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Kitchen Chef AI server running at http://0.0.0.0:${PORT}`);
+  });
+}
+
+if (!process.env.VERCEL) {
+  startServer();
+}
+
+export default app;
