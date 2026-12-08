@@ -1,23 +1,19 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import {
   Camera,
   Upload,
   Plus,
   X,
-  Sparkles,
-  Flame,
-  Check,
   ChevronDown,
   ChevronUp,
-  Image as ImageIcon,
   Loader2,
   AlertCircle,
-  HelpCircle,
   Clock,
   Users,
   Cpu,
   Globe2,
   ShieldAlert,
+  Sparkles,
 } from 'lucide-react';
 import { SAMPLE_PRESETS, POPULAR_INGREDIENTS, DEFAULT_PANTRY_STAPLES, SamplePreset } from '../data/samplePresets';
 import { DetectedIngredient, SupportedLanguage } from '../types';
@@ -41,6 +37,7 @@ interface IngredientInputSectionProps {
   loadingMessage: string;
   selectedModel: string;
   onSelectModel: (model: string) => void;
+  triggerPhotoUploadCount?: number;
 }
 
 export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
@@ -50,6 +47,7 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
   loadingMessage,
   selectedModel,
   onSelectModel,
+  triggerPhotoUploadCount = 0,
 }) => {
   const isMy = language === 'my';
 
@@ -77,6 +75,12 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (triggerPhotoUploadCount > 0) {
+      fileInputRef.current?.click();
+    }
+  }, [triggerPhotoUploadCount]);
 
   // Real-time food incompatibility / clash detector
   const liveFoodConflicts = useMemo(() => {
@@ -217,17 +221,6 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
     });
   };
 
-  const cuisineOptions = [
-    { id: 'အားလုံး', labelMy: 'အားလုံး (All)', labelEn: 'All Cuisines' },
-    { id: 'မြန်မာရိုးရာ', labelMy: 'မြန်မာရိုးရာ', labelEn: 'Traditional Myanmar' },
-    { id: 'ဆီပြန်ဟင်း', labelMy: 'ဆီပြန်ဟင်း (Curry)', labelEn: 'Rich Curry' },
-    { id: 'ဟင်းချို', labelMy: 'ဟင်းချို/ဟင်းခါး', labelEn: 'Soup / Broth' },
-    { id: 'အကြော်', labelMy: 'အကြော်အလှော်', labelEn: 'Stir-fry' },
-    { id: 'အသုပ်', labelMy: 'အသုပ် (Salad)', labelEn: 'Salad' },
-    { id: 'အမြန်ဟင်း', labelMy: 'အမြန်ဟင်း (< ၂၀ မိနစ်)', labelEn: 'Quick (<20 min)' },
-    { id: 'သက်သတ်လွတ်', labelMy: 'သက်သတ်လွတ်', labelEn: 'Vegetarian' },
-  ];
-
   const timeOptions = [
     { id: 'မည်သည့်အချိန်မဆို', labelMy: 'မည်သည့်အချိန်မဆို', labelEn: 'Any Time' },
     { id: '၁၅ မိနစ်အောက်', labelMy: '၁၅ မိနစ်အောက် (အမြန်)', labelEn: 'Under 15 mins' },
@@ -236,75 +229,58 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
   ];
 
   return (
-    <div className="bg-white rounded-2xl sm:rounded-3xl shadow-md sm:shadow-lg border border-amber-200/80 overflow-hidden mb-6 sm:mb-8 transition-all">
-      {/* Top Banner / Preset suggestions */}
-      <div className="bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 p-4 sm:p-6 text-white">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="ivory-card rounded-xl overflow-hidden mb-8 transition-all">
+      {/* Editorial Header Strip */}
+      <div className="px-5 py-5 sm:px-8 sm:py-6 border-b border-[#2C2621]/10 bg-[#FFFFF0]/60">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xl">👨‍🍳</span>
-              <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight">
-                {getUIText('ingredientsTitle', language)}
-              </h2>
-            </div>
-            <p className="text-amber-100 text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
-              {getUIText('appSubtitle', language)}
-            </p>
+            <span className="ivory-label block mb-1.5">[01] Ingredients</span>
+            <h2 className="text-xl sm:text-2xl font-bold text-[#2C2621]">
+              {getUIText('ingredientsTitle', language)}
+            </h2>
           </div>
+          <p className="text-xs text-[#2C2621]/65 max-w-sm">
+            {isMy
+              ? 'မီးဖိုချောင်ရှိ ပါဝင်ပစ္စည်းများ ရိုက်ထည့်ပါ သို့မဟုတ် ဓာတ်ပုံရိုက်ပို့ပါ'
+              : 'Enter ingredients on hand or attach a snapshot of your pantry.'}
+          </p>
         </div>
 
-        {/* Quick Country Presets Carousel */}
-        <div className="mt-4 pt-3 border-t border-white/20">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-amber-100 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>{isMy ? 'နိုင်ငံအလိုက် နမူနာများ (နှိပ်၍ စမ်းကြည့်ပါ):' : 'Sample Country Baskets:'}</span>
+        {/* Sample Country Presets Strip */}
+        <div className="mt-5 pt-4 border-t border-[#2C2621]/10">
+          <div className="flex items-center justify-between mb-2.5">
+            <span className="ivory-label">
+              {isMy ? 'နမူနာ ဟင်းအမယ်စုများ' : 'Curated Pantry Baskets'}
             </span>
           </div>
-          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+          <div className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-none">
             {SAMPLE_PRESETS.map((preset) => (
               <button
                 key={preset.id}
                 type="button"
                 onClick={() => handleApplyPreset(preset)}
-                className="shrink-0 text-left bg-white/10 hover:bg-white/20 active:bg-white/30 backdrop-blur-md rounded-xl p-2.5 border border-white/25 transition-all text-white cursor-pointer group min-w-[190px] max-w-[230px]"
+                className="shrink-0 text-left bg-[#FFFFF0] hover:bg-[#C19A6B]/12 rounded-lg p-3 border border-[#2C2621]/12 hover:border-[#C19A6B] transition-all cursor-pointer group min-w-[195px] max-w-[235px]"
               >
-                <div className="flex items-center gap-1.5 mb-1">
-                  <span className="text-base">{preset.countryFlag || preset.imageEmoji}</span>
-                  <span className="text-xs font-bold truncate group-hover:text-amber-200">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-sm">{preset.countryFlag || preset.imageEmoji}</span>
+                  <span className="text-xs font-semibold text-[#2C2621] truncate">
                     {isMy ? preset.titleMy : preset.titleEn}
                   </span>
                 </div>
-                <div className="flex flex-wrap gap-1">
-                  {preset.ingredients.slice(0, 3).map((item, idx) => (
-                    <span
-                      key={idx}
-                      className="text-[10px] bg-black/20 px-1.5 py-0.5 rounded-md text-amber-100 font-medium truncate"
-                    >
-                      {item}
-                    </span>
-                  ))}
-                  {preset.ingredients.length > 3 && (
-                    <span className="text-[10px] text-amber-200 font-bold self-center">
-                      +{preset.ingredients.length - 3}
-                    </span>
-                  )}
-                </div>
+                <p className="text-[11px] text-[#2C2621]/60 truncate">
+                  {preset.ingredients.slice(0, 3).join(' · ')}
+                  {preset.ingredients.length > 3 ? ` +${preset.ingredients.length - 3}` : ''}
+                </p>
               </button>
             ))}
           </div>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 sm:space-y-6">
+      <form onSubmit={handleSubmit} className="p-5 sm:p-8 space-y-6">
         {/* Input Bar */}
         <div>
-          <label className="block text-xs sm:text-sm font-bold text-stone-800 mb-2">
-            {isMy
-              ? '၁။ ပါဝင်ပစ္စည်းများ ရိုက်ထည့်ပါ (အသား၊ ဟင်းသီးဟင်းရွက်၊ သစ်သီး သို့မဟုတ် ဓာတ်ပုံရိုက်ပို့ပါ)'
-              : '1. Add ingredients (type or upload kitchen photo)'}
-          </label>
-          <div className="flex flex-col sm:flex-row gap-2">
+          <div className="flex flex-col sm:flex-row gap-2.5">
             <div className="relative flex-1">
               <input
                 type="text"
@@ -312,7 +288,7 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder={getUIText('inputPlaceholder', language)}
-                className="w-full text-xs sm:text-sm px-4 py-3 rounded-2xl border-2 border-stone-200 focus:border-amber-500 focus:ring-3 focus:ring-amber-500/20 bg-stone-50/50 transition-all placeholder:text-stone-400 min-h-[46px]"
+                className="w-full text-xs sm:text-sm px-4 py-3 rounded-lg border border-[#2C2621]/20 focus:border-[#2C2621] focus:outline-none focus:ring-2 focus:ring-[#C19A6B]/30 bg-white/75 text-[#2C2621] placeholder:text-[#2C2621]/40 transition-all min-h-[46px]"
               />
             </div>
             <div className="flex gap-2">
@@ -320,9 +296,9 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
                 type="button"
                 onClick={() => handleAddIngredient()}
                 disabled={!inputValue.trim()}
-                className="px-4 py-2.5 sm:px-5 sm:py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 disabled:opacity-40 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer min-h-[46px] shrink-0"
+                className="px-4 py-2.5 sm:px-5 rounded-lg bg-[#2C2621] hover:bg-[#3f3730] disabled:opacity-35 text-[#FFFFF0] font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer min-h-[46px] shrink-0"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-4 h-4 text-[#C19A6B]" />
                 <span>{getUIText('addBtn', language)}</span>
               </button>
 
@@ -338,10 +314,10 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
               <button
                 type="button"
                 onClick={() => cameraInputRef.current?.click()}
-                className="px-3 py-2.5 rounded-2xl bg-stone-100 hover:bg-amber-100 text-stone-700 hover:text-amber-800 border border-stone-200 transition-colors flex items-center justify-center gap-1 cursor-pointer min-h-[46px] shrink-0"
+                className="px-3.5 py-2.5 rounded-lg bg-[#FFFFF0] hover:bg-[#C19A6B]/15 text-[#2C2621] border border-[#2C2621]/20 transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-h-[46px] shrink-0"
                 title={getUIText('takePhoto', language)}
               >
-                <Camera className="w-4 h-4 text-amber-600" />
+                <Camera className="w-4 h-4 text-[#C19A6B]" />
                 <span className="hidden md:inline text-xs font-semibold">{getUIText('takePhoto', language)}</span>
               </button>
 
@@ -356,35 +332,35 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="px-3 py-2.5 rounded-2xl bg-stone-100 hover:bg-amber-100 text-stone-700 hover:text-amber-800 border border-stone-200 transition-colors flex items-center justify-center gap-1 cursor-pointer min-h-[46px] shrink-0"
+                className="px-3.5 py-2.5 rounded-lg bg-[#FFFFF0] hover:bg-[#C19A6B]/15 text-[#2C2621] border border-[#2C2621]/20 transition-colors flex items-center justify-center gap-1.5 cursor-pointer min-h-[46px] shrink-0"
                 title={getUIText('uploadPhoto', language)}
               >
-                <Upload className="w-4 h-4 text-amber-600" />
+                <Upload className="w-4 h-4 text-[#C19A6B]" />
                 <span className="hidden md:inline text-xs font-semibold">{getUIText('uploadPhoto', language)}</span>
               </button>
             </div>
           </div>
 
-          {/* Photo Preview & Analysis pill */}
+          {/* Photo Preview */}
           {selectedImage && (
-            <div className="mt-3 p-3 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3 animate-in fade-in">
+            <div className="mt-3 p-3 rounded-lg bg-[#FFFFF0] border border-[#C19A6B]/50 flex items-center justify-between gap-3 animate-in fade-in">
               <div className="flex items-center gap-3 min-w-0">
                 <img
                   src={selectedImage}
                   alt="Kitchen Snapshot"
-                  className="w-12 h-12 rounded-xl object-cover border border-amber-300 shrink-0"
+                  className="w-12 h-12 rounded-md object-cover border border-[#2C2621]/15 shrink-0"
                 />
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-amber-900 truncate">
+                  <p className="text-xs font-semibold text-[#2C2621] truncate">
                     {isMy ? 'မီးဖိုချောင် ဓာတ်ပုံ ထည့်သွင်းထားပါသည်' : 'Kitchen Photo Attached'}
                   </p>
                   {isAnalyzingPhoto ? (
-                    <div className="flex items-center gap-1.5 text-xs text-amber-700 mt-0.5">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <div className="flex items-center gap-1.5 text-xs text-[#2C2621]/70 mt-0.5">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C19A6B]" />
                       <span>{isMy ? 'ပစ္စည်းများကို စကင်န်ဖတ်ရှုနေပါသည်...' : 'Scanning visible food items...'}</span>
                     </div>
                   ) : (
-                    <p className="text-[11px] text-stone-600">
+                    <p className="text-[11px] text-[#2C2621]/60">
                       {detectedPhotoItems.length > 0
                         ? (isMy
                             ? `ပစ္စည်း ${detectedPhotoItems.length} မျိုး အလိုအလျောက် တွေ့ရှိထားသည်`
@@ -397,7 +373,7 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
               <button
                 type="button"
                 onClick={handleClearImage}
-                className="p-1.5 rounded-xl bg-white hover:bg-rose-50 text-stone-500 hover:text-rose-600 border border-stone-200 transition-colors cursor-pointer shrink-0"
+                className="p-1.5 rounded-md bg-white hover:bg-rose-50 text-[#2C2621]/60 hover:text-rose-700 border border-[#2C2621]/15 transition-colors cursor-pointer shrink-0"
                 title="Remove photo"
               >
                 <X className="w-4 h-4" />
@@ -406,24 +382,24 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
           )}
 
           {photoError && (
-            <p className="mt-1.5 text-xs text-rose-600 flex items-center gap-1">
+            <p className="mt-1.5 text-xs text-rose-700 flex items-center gap-1">
               <AlertCircle className="w-3.5 h-3.5" />
               <span>{photoError}</span>
             </p>
           )}
         </div>
 
-        {/* Selected Ingredients Badges */}
+        {/* Selected Ingredients */}
         <div>
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-stone-700">
-              {isMy ? 'လက်ရှိ ထည့်သွင်းထားသော ပစ္စည်းများ:' : 'Current Selected Ingredients:'}
+            <span className="ivory-label">
+              {isMy ? 'ရွေးချယ်ထားသော ပစ္စည်းများ' : 'Selected Pantry Items'}
             </span>
             {ingredients.length > 0 && (
               <button
                 type="button"
                 onClick={() => setIngredients([])}
-                className="text-[11px] text-rose-600 hover:text-rose-700 hover:underline cursor-pointer font-semibold"
+                className="text-[11px] text-[#2C2621]/60 hover:text-rose-700 underline cursor-pointer font-medium"
               >
                 {isMy ? 'အားလုံးရှင်းမည်' : 'Clear all'}
               </button>
@@ -431,11 +407,11 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
           </div>
 
           {ingredients.length === 0 ? (
-            <div className="p-4 rounded-2xl border-2 border-dashed border-stone-200 bg-stone-50 text-center">
-              <p className="text-xs text-stone-500">
+            <div className="p-4 rounded-lg border border-dashed border-[#2C2621]/20 bg-[#FFFFF0]/50 text-center">
+              <p className="text-xs text-[#2C2621]/55">
                 {isMy
                   ? 'ပစ္စည်းများ မထည့်ရသေးပါ။ အထက်တွင် စာရိုက်ပါ သို့မဟုတ် အောက်ပါ အမြန်ရွေးချယ်စရာများကို နှိပ်ပါ။'
-                  : 'No ingredients added yet. Type above or click suggestions below.'}
+                  : 'No ingredients added yet. Type above or select from pantry staples below.'}
               </p>
             </div>
           ) : (
@@ -443,13 +419,14 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
               {ingredients.map((item, idx) => (
                 <span
                   key={idx}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 shadow-xs animate-in fade-in"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#2C2621] text-[#FFFFF0] animate-in fade-in"
                 >
                   <span>{item}</span>
                   <button
                     type="button"
                     onClick={() => handleRemoveIngredient(idx)}
-                    className="p-0.5 rounded-full hover:bg-amber-200 text-amber-800 transition-colors cursor-pointer"
+                    className="p-0.5 rounded hover:bg-white/15 text-[#C19A6B] transition-colors cursor-pointer"
+                    aria-label={`Remove ${item}`}
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -461,38 +438,33 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
 
         {/* Real-time Incompatible Food Clash Warning Banner */}
         {liveFoodConflicts.length > 0 && (
-          <div className="p-3.5 sm:p-4 rounded-2xl bg-rose-50 border-2 border-rose-300 text-rose-950 space-y-2 animate-in fade-in slide-in-from-top-2 duration-200 shadow-xs">
-            <div className="flex items-center gap-2 text-rose-800 font-extrabold text-xs sm:text-sm">
-              <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0" />
+          <div className="p-4 rounded-lg bg-rose-50/90 border border-rose-300 text-rose-950 space-y-2 animate-in fade-in duration-200">
+            <div className="flex items-center gap-2 text-rose-900 font-bold text-xs sm:text-sm">
+              <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0" />
               <span>{getUIText('foodConflictAlertTitle', language)}</span>
             </div>
             {liveFoodConflicts.map((alert, idx) => (
-              <div key={idx} className="bg-white/90 p-3 rounded-xl border border-rose-200 text-xs space-y-1">
-                <div className="flex items-center justify-between">
+              <div key={idx} className="bg-white/85 p-3 rounded-md border border-rose-200 text-xs space-y-1">
+                <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-rose-900">{alert.title}</span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-rose-100 text-rose-800">
-                    {alert.severity} Hazard
+                  <span className="font-mono text-[10px] font-semibold uppercase text-rose-700">
+                    {alert.severity} hazard
                   </span>
                 </div>
-                <p className="text-stone-700 text-[11px] leading-relaxed">
+                <p className="text-[#2C2621]/80 text-[11px] leading-relaxed">
                   {alert.description}
                 </p>
-                <div className="pt-1 flex flex-wrap items-center gap-1">
-                  <span className="text-[10px] text-stone-500 font-semibold">{isMy ? 'မတည့်သောပစ္စည်းများ:' : 'Involved:'}</span>
-                  {alert.ingredientsInvolved.map((ing, iIdx) => (
-                    <span key={iIdx} className="text-[10px] bg-rose-100 text-rose-900 font-bold px-1.5 py-0.5 rounded-md">
-                      ⚠️ {ing}
-                    </span>
-                  ))}
+                <div className="pt-1 text-[10px] text-rose-800 font-semibold">
+                  {isMy ? 'မတည့်သောပစ္စည်းများ:' : 'Clashing:'} {alert.ingredientsInvolved.join(' · ')}
                 </div>
               </div>
             ))}
           </div>
         )}
 
-        {/* Quick Add Suggestions (Popular Items Chips) */}
+        {/* Quick Add Suggestions */}
         <div>
-          <span className="block text-xs font-bold text-stone-600 mb-1.5">
+          <span className="ivory-label block mb-2">
             {getUIText('popularSuggestions', language)}
           </span>
           <div className="flex flex-wrap gap-1.5">
@@ -504,10 +476,10 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
                   type="button"
                   onClick={() => handleAddIngredient(item.nameMy)}
                   disabled={isSelected}
-                  className={`text-xs px-2.5 py-1 rounded-xl border transition-all cursor-pointer ${
+                  className={`text-xs px-2.5 py-1.5 rounded-md border transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-amber-600 text-white border-amber-700 opacity-60 cursor-default'
-                      : 'bg-white hover:bg-amber-50 text-stone-700 border-stone-200 hover:border-amber-300'
+                      ? 'bg-[#C19A6B]/25 text-[#2C2621] border-[#C19A6B] opacity-60 cursor-default'
+                      : 'bg-white/75 hover:bg-[#C19A6B]/15 text-[#2C2621]/85 border-[#2C2621]/15 hover:border-[#C19A6B]'
                   }`}
                 >
                   <span>+ {isMy ? item.nameMy : item.nameEn}</span>
@@ -518,18 +490,18 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
         </div>
 
         {/* Options & Filters Bar */}
-        <div className="pt-2 border-t border-stone-200 space-y-3.5 sm:space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            {/* Country Origin / Cuisine Selection */}
+        <div className="pt-5 border-t border-[#2C2621]/10 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {/* Country Origin */}
             <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1 flex items-center gap-1">
-                <Globe2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <label className="text-xs font-semibold text-[#2C2621]/80 mb-1.5 flex items-center gap-1.5">
+                <Globe2 className="w-3.5 h-3.5 text-[#C19A6B] shrink-0" />
                 <span>{getUIText('countryLabel', language)}</span>
               </label>
               <select
                 value={countryOrigin}
                 onChange={(e) => setCountryOrigin(e.target.value)}
-                className="w-full text-xs sm:text-sm px-3 py-2 rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 min-h-[40px] font-medium"
+                className="w-full text-xs sm:text-sm px-3 py-2 rounded-lg border border-[#2C2621]/20 bg-white/80 text-[#2C2621] focus:outline-none focus:border-[#2C2621] min-h-[40px]"
               >
                 {COUNTRY_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -539,16 +511,16 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
               </select>
             </div>
 
-            {/* Cooking Time Preference */}
+            {/* Cooking Time */}
             <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1 flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <label className="text-xs font-semibold text-[#2C2621]/80 mb-1.5 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-[#C19A6B] shrink-0" />
                 <span>{getUIText('cookingTime', language)}</span>
               </label>
               <select
                 value={cookingTimeMax}
                 onChange={(e) => setCookingTimeMax(e.target.value)}
-                className="w-full text-xs sm:text-sm px-3 py-2 rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 min-h-[40px]"
+                className="w-full text-xs sm:text-sm px-3 py-2 rounded-lg border border-[#2C2621]/20 bg-white/80 text-[#2C2621] focus:outline-none focus:border-[#2C2621] min-h-[40px]"
               >
                 {timeOptions.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -560,71 +532,70 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
 
             {/* Servings */}
             <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1 flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <label className="text-xs font-semibold text-[#2C2621]/80 mb-1.5 flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-[#C19A6B] shrink-0" />
                 <span>{getUIText('servings', language)}</span>
               </label>
-              <div className="flex rounded-xl border border-stone-300 overflow-hidden bg-white min-h-[40px]">
+              <div className="flex rounded-lg border border-[#2C2621]/20 overflow-hidden bg-white/80 min-h-[40px]">
                 {[1, 2, 4, 6].map((num) => (
                   <button
                     key={num}
                     type="button"
                     onClick={() => setServings(num)}
-                    className={`flex-1 py-1.5 text-xs font-bold transition-colors cursor-pointer flex items-center justify-center ${
+                    className={`flex-1 py-1.5 text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center font-mono tabular-nums ${
                       servings === num
-                        ? 'bg-amber-600 text-white'
-                        : 'text-stone-700 hover:bg-stone-100'
+                        ? 'bg-[#2C2621] text-[#FFFFF0]'
+                        : 'text-[#2C2621]/75 hover:bg-[#2C2621]/5'
                     }`}
                   >
-                    {num} {isMy ? 'ဦး' : ''}
+                    {num}{isMy ? ' ဦး' : ''}
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* AI Engine & Model Selector */}
+            {/* AI Engine */}
             <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1 flex items-center gap-1">
-                <Cpu className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <label className="text-xs font-semibold text-[#2C2621]/80 mb-1.5 flex items-center gap-1.5">
+                <Cpu className="w-3.5 h-3.5 text-[#C19A6B] shrink-0" />
                 <span>{isMy ? 'AI စားဖိုမှူး မော်ဒယ်' : 'AI Model Engine'}</span>
               </label>
               <select
                 value={selectedModel}
                 onChange={(e) => onSelectModel(e.target.value)}
-                className="w-full text-xs sm:text-sm px-3 py-2 rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 min-h-[40px]"
+                className="w-full text-xs sm:text-sm px-3 py-2 rounded-lg border border-[#2C2621]/20 bg-white/80 text-[#2C2621] focus:outline-none focus:border-[#2C2621] min-h-[40px]"
               >
-                <option value="gemini-flash-latest">Google Gemini Flash (Recommended ⚡)</option>
-                <option value="gemini-3.1-flash-lite">Google Gemini 3.1 Flash Lite (High Speed 🚀)</option>
-                <option value="gemini-3.8-flash">Google Gemini 3.8 Flash (Deep Recipe Polish 🍲)</option>
-                <option value="gemini-4-argon">Google Gemini 4 Argon (Master Culinary Reasoning 🧠)</option>
+                <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash Lite (Fast & Reliable)</option>
+                <option value="gemini-flash-latest">Gemini Flash (Balanced)</option>
+                <option value="gemini-3.8-flash">Gemini 3.8 Flash (Deep Polish)</option>
               </select>
             </div>
           </div>
 
           {/* Collapsible Pantry Staples Drawer */}
-          <div className="bg-amber-50/60 rounded-2xl border border-amber-200/80 p-3 sm:p-4">
+          <div className="bg-[#FFFFF0]/80 rounded-lg border border-[#2C2621]/12 p-3.5 sm:p-4">
             <button
               type="button"
               onClick={() => setShowPantryAccordion(!showPantryAccordion)}
-              className="w-full flex items-center justify-between text-left cursor-pointer min-h-[36px]"
+              className="w-full flex items-center justify-between text-left cursor-pointer min-h-[34px]"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs sm:text-sm font-bold text-amber-900">
+                <span className="text-xs sm:text-sm font-semibold text-[#2C2621]">
                   {getUIText('pantryStaplesTitle', language)}
                 </span>
-                <span className="text-[11px] bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full font-bold">
-                  {pantryStaples.length} {isMy ? 'မျိုး' : 'selected'}
+                <span className="text-xs font-mono text-[#2C2621]/60">
+                  · {pantryStaples.length} {isMy ? 'မျိုး' : 'selected'}
                 </span>
               </div>
-              <div className="text-amber-800 flex items-center gap-1 text-xs shrink-0 font-semibold">
+              <div className="text-[#2C2621]/70 flex items-center gap-1 text-xs shrink-0 font-semibold">
                 <span>{showPantryAccordion ? (isMy ? 'ခေါက်မည်' : 'Hide') : (isMy ? 'ပြင်ဆင်မည်' : 'Configure')}</span>
                 {showPantryAccordion ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </div>
             </button>
 
             {showPantryAccordion && (
-              <div className="mt-3 pt-3 border-t border-amber-200/60 animate-in fade-in duration-150">
-                <p className="text-xs text-stone-600 mb-2 leading-relaxed">
+              <div className="mt-3 pt-3 border-t border-[#2C2621]/10 animate-in fade-in duration-150">
+                <p className="text-xs text-[#2C2621]/65 mb-2.5 leading-relaxed">
                   {isMy
                     ? 'အိမ်တိုင်းတွင် အလွယ်တကူရှိတတ်သော အခြေခံပစ္စည်းများဖြစ်ပြီး ဟင်းချက်ရာတွင် AI က ထည့်သွင်းအသုံးပြုပေးပါမည်။'
                     : 'Common kitchen staples AI can assume you have readily available at home.'}
@@ -637,13 +608,13 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
                         key={staple.id}
                         type="button"
                         onClick={() => handleTogglePantryStaple(staple.nameMy)}
-                        className={`text-xs px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5 transition-colors cursor-pointer min-h-[34px] ${
+                        className={`text-xs px-2.5 py-1.5 rounded-md border flex items-center gap-1.5 transition-colors cursor-pointer min-h-[34px] ${
                           isChecked
-                            ? 'bg-amber-600 text-white border-amber-700 shadow-xs'
-                            : 'bg-white text-stone-600 border-stone-200 hover:border-amber-300'
+                            ? 'bg-[#2C2621] text-[#FFFFF0] border-[#2C2621]'
+                            : 'bg-white text-[#2C2621]/75 border-[#2C2621]/15 hover:border-[#C19A6B]'
                         }`}
                       >
-                        <span className={`w-3.5 h-3.5 rounded-sm flex items-center justify-center text-[10px] ${isChecked ? 'bg-white text-amber-700' : 'border border-stone-400'}`}>
+                        <span className={`w-3.5 h-3.5 rounded-xs flex items-center justify-center text-[10px] ${isChecked ? 'bg-[#C19A6B] text-[#2C2621]' : 'border border-[#2C2621]/30'}`}>
                           {isChecked && '✓'}
                         </span>
                         <span>{isMy ? staple.nameMy : staple.nameEn}</span>
@@ -657,35 +628,32 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
         </div>
 
         {/* Low-Calorie Diet Mode Quick Switch */}
-        <div className="pt-1">
+        <div>
           <button
             type="button"
             onClick={() => setIsLowCalorieOnly(!isLowCalorieOnly)}
-            className={`w-full p-2.5 sm:p-3 rounded-2xl border flex items-center justify-between gap-2.5 transition-all cursor-pointer ${
+            className={`w-full p-3.5 rounded-lg border flex items-center justify-between gap-3 transition-all cursor-pointer ${
               isLowCalorieOnly
-                ? 'bg-emerald-50 border-emerald-400 text-emerald-950 shadow-xs'
-                : 'bg-stone-50 border-stone-200 text-stone-700 hover:bg-stone-100 hover:border-emerald-300'
+                ? 'bg-[#3F624D]/10 border-[#3F624D] text-[#2C2621]'
+                : 'bg-white/60 border-[#2C2621]/12 text-[#2C2621]/85 hover:border-[#C19A6B]'
             }`}
           >
-            <div className="flex items-center gap-2.5 text-left">
-              <span className="text-xl shrink-0">🥗</span>
-              <div>
-                <span className="text-xs sm:text-sm font-extrabold flex items-center gap-1.5">
-                  <span>{isMy ? 'ကယ်လိုရီနည်း ဟင်းလျာများသာ ရှာဖွေမည်' : 'Low-Calorie Diet Mode'}</span>
-                  <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
-                    isLowCalorieOnly ? 'bg-emerald-600 text-white' : 'bg-stone-200 text-stone-700'
-                  }`}>
-                    &lt; 350 kcal
-                  </span>
+            <div className="flex flex-col text-left">
+              <div className="flex items-center gap-2">
+                <span className="text-xs sm:text-sm font-semibold text-[#2C2621]">
+                  {isMy ? 'ကယ်လိုရီနည်း ဟင်းလျာများသာ ရှာဖွေမည်' : 'Low-Calorie Diet Mode'}
                 </span>
-                <span className="text-[11px] text-stone-500 block leading-tight mt-0.5">
-                  {isMy ? 'ဆီနည်း၊ အဆီမပါဘဲ ပရိုတင်းနှင့် အသီးအရွက်များဖြင့် ကျန်းမာစွာ ချက်ပြုတ်မည်' : 'Filters strictly for healthy, low-fat, low-calorie dishes'}
+                <span className="font-mono text-[11px] text-[#3F624D] font-semibold">
+                  &lt; 350 kcal
                 </span>
               </div>
+              <span className="text-[11px] text-[#2C2621]/60 mt-0.5">
+                {isMy ? 'ဆီနည်း၊ အဆီမပါဘဲ ပရိုတင်းနှင့် အသီးအရွက်များဖြင့် ကျန်းမာစွာ ချက်ပြုတ်မည်' : 'Filters strictly for healthy, low-fat, low-calorie dishes'}
+              </span>
             </div>
 
-            <div className={`w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold shrink-0 transition-colors ${
-              isLowCalorieOnly ? 'bg-emerald-600 text-white' : 'border border-stone-300 text-transparent'
+            <div className={`w-5 h-5 rounded flex items-center justify-center text-xs font-bold shrink-0 transition-colors ${
+              isLowCalorieOnly ? 'bg-[#3F624D] text-[#FFFFF0]' : 'border border-[#2C2621]/30 text-transparent'
             }`}>
               ✓
             </div>
@@ -693,31 +661,31 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
         </div>
 
         {/* Submit Action Button */}
-        <div className="pt-1">
+        <div>
           <button
             type="submit"
             disabled={isLoading || (ingredients.length === 0 && !selectedImage)}
-            className="w-full py-3.5 px-4 sm:px-6 rounded-2xl bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 hover:from-amber-700 hover:via-orange-700 hover:to-amber-800 active:scale-98 disabled:opacity-50 text-white font-bold text-sm sm:text-base shadow-lg shadow-orange-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-not-allowed min-h-[48px]"
+            className="w-full py-3.5 px-6 rounded-lg bg-[#2C2621] hover:bg-[#3f3730] active:scale-[0.99] disabled:opacity-45 text-[#FFFFF0] font-semibold tracking-wide text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-not-allowed min-h-[48px]"
           >
             {isLoading ? (
               <>
-                <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+                <Loader2 className="w-4 h-4 animate-spin text-[#C19A6B] shrink-0" />
                 <span className="truncate">{loadingMessage || getUIText('loadingGenerating', language)}</span>
               </>
             ) : (
               <>
-                <Sparkles className="w-5 h-5 text-amber-200 shrink-0" />
-                <span className="truncate">
-                  {getUIText('generateButton', language)}
+                <Sparkles className="w-4 h-4 text-[#C19A6B] shrink-0" />
+                <span className="uppercase tracking-wider">
+                  {isMy ? getUIText('generateButton', language) : 'GENERATE RECIPE'}
                 </span>
               </>
             )}
           </button>
           {ingredients.length === 0 && !selectedImage && (
-            <p className="text-center text-xs text-stone-500 mt-2">
+            <p className="text-center text-xs text-[#2C2621]/50 mt-2.5">
               {isMy
                 ? 'စတင်ရန် အထက်တွင် ပစ္စည်းတစ်ခုခု စာရိုက်ပါ သို့မဟုတ် ဓာတ်ပုံရိုက်ပို့ပါ'
-                : 'Please add at least one ingredient or attach a photo to continue'}
+                : 'Add at least one ingredient or attach a photo to begin'}
             </p>
           )}
         </div>

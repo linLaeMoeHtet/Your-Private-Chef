@@ -1,15 +1,9 @@
 import React, { useState } from 'react';
 import {
-  BookOpen,
-  Flame,
   Clock,
-  Users,
   Play,
   ChevronRight,
-  Sparkles,
   Bookmark,
-  ChefHat,
-  Filter,
   Globe2,
 } from 'lucide-react';
 import { Recipe, SupportedLanguage } from '../types';
@@ -31,7 +25,6 @@ export const RecipeTemplatesSection: React.FC<RecipeTemplatesSectionProps> = ({
   onStartCooking,
   onToggleBookmark,
   isBookmarked,
-  onLoadIntoGenerator,
 }) => {
   const isMy = language === 'my';
   const [selectedCountry, setSelectedCountry] = useState<string>('all');
@@ -47,44 +40,35 @@ export const RecipeTemplatesSection: React.FC<RecipeTemplatesSectionProps> = ({
   ];
 
   const filteredTemplates = RECIPE_TEMPLATES.filter((recipe) => {
-    // Country filter
-    if (selectedCountry !== 'all') {
-      if (recipe.country !== selectedCountry) return false;
-    }
-    // Category filter
-    if (selectedCategory !== 'all') {
-      if (!recipe.category.includes(selectedCategory)) return false;
-    }
+    if (selectedCountry !== 'all' && recipe.country !== selectedCountry) return false;
+    if (selectedCategory !== 'all' && !recipe.category.includes(selectedCategory)) return false;
     return true;
   });
 
   const featuredRecipe = filteredTemplates[0] || RECIPE_TEMPLATES[0];
 
   return (
-    <section className="mb-8 sm:mb-12 space-y-5 sm:space-y-6">
+    <section className="mb-10 space-y-6">
       {/* Section Header */}
-      <div className="space-y-4 border-b border-amber-200/80 pb-5">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold mb-2">
-              <BookOpen className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-              <span>{getUIText('tabTemplates', language)}</span>
-            </div>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-stone-900 tracking-tight">
-              {isMy ? 'နိုင်ငံတကာနှင့် မြန်မာ့ရိုးရာ နာမည်ကြီး ဟင်းချက်နည်းများ' : 'World & Myanmar Traditional Recipe Classics'}
-            </h2>
-            <p className="text-xs sm:text-sm text-stone-500 mt-1 max-w-2xl leading-relaxed">
-              {isMy
-                ? 'မြန်မာ၊ ထိုင်း၊ တရုတ်၊ ကမ္ဘောဒီးယား၊ လာအို၊ စပိန် စသည့် နိုင်ငံအသီးသီးမှ အဆင့်ဆင့်ချက်ပြုတ်နည်းများနှင့် ချိန်စက်များ အသင့်ပါဝင်သော ရိုးရာဟင်းများ'
-                : 'Curated dishes from Myanmar, Thailand, China, Cambodia, Laos, and Spain with full cooking guides and timers.'}
-            </p>
-          </div>
+      <div className="space-y-4 border-b border-[#2C2621]/12 pb-6">
+        <div>
+          <span className="ivory-label block mb-1.5">
+            {getUIText('tabTemplates', language)}
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-bold text-[#2C2621]">
+            {isMy ? 'နိုင်ငံတကာနှင့် မြန်မာ့ရိုးရာ နာမည်ကြီး ဟင်းချက်နည်းများ' : 'World & Myanmar Culinary Classics'}
+          </h2>
+          <p className="text-xs sm:text-sm text-[#2C2621]/65 mt-1.5 max-w-2xl leading-relaxed">
+            {isMy
+              ? 'မြန်မာ၊ ထိုင်း၊ တရုတ်၊ ကမ္ဘောဒီးယား၊ လာအို၊ စပိန် စသည့် နိုင်ငံအသီးသီးမှ အဆင့်ဆင့်ချက်ပြုတ်နည်းများနှင့် ချိန်စက်များ အသင့်ပါဝင်သော ရိုးရာဟင်းများ'
+              : 'Curated classics from Myanmar, Thailand, China, Cambodia, Laos, and Spain with step-by-step timers.'}
+          </p>
         </div>
 
-        {/* 1. Country Selection Pills */}
-        <div className="space-y-1.5">
-          <span className="text-xs font-bold text-stone-600 flex items-center gap-1">
-            <Globe2 className="w-3.5 h-3.5 text-amber-600" />
+        {/* Country Selection */}
+        <div className="space-y-2">
+          <span className="text-xs font-semibold text-[#2C2621]/70 flex items-center gap-1.5">
+            <Globe2 className="w-3.5 h-3.5 text-[#C19A6B]" />
             <span>{isMy ? 'နိုင်ငံအလိုက် ရွေးချယ်ရန်:' : 'Filter by Country:'}</span>
           </span>
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
@@ -92,10 +76,10 @@ export const RecipeTemplatesSection: React.FC<RecipeTemplatesSectionProps> = ({
               <button
                 key={c.id}
                 onClick={() => setSelectedCountry(c.id)}
-                className={`text-xs px-3.5 py-1.5 rounded-xl font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer min-h-[36px] flex items-center gap-1.5 ${
+                className={`text-xs px-3.5 py-1.5 rounded-md font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer min-h-[36px] flex items-center gap-1.5 ${
                   selectedCountry === c.id
-                    ? 'bg-amber-600 text-white shadow-md shadow-amber-600/20'
-                    : 'bg-white hover:bg-stone-100 text-stone-700 border border-stone-200'
+                    ? 'bg-[#2C2621] text-[#FFFFF0]'
+                    : 'bg-[#FFFFF0] hover:bg-[#2C2621]/5 text-[#2C2621]/80 border border-[#2C2621]/15'
                 }`}
               >
                 <span>{c.flag}</span>
@@ -105,16 +89,16 @@ export const RecipeTemplatesSection: React.FC<RecipeTemplatesSectionProps> = ({
           </div>
         </div>
 
-        {/* 2. Category Selection Pills */}
+        {/* Category Selection */}
         <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
           {categories.map((cat) => (
             <button
               key={cat.id}
               onClick={() => setSelectedCategory(cat.id)}
-              className={`text-xs px-3 py-1 rounded-lg font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`text-xs px-3 py-1.5 rounded-md font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 selectedCategory === cat.id
-                  ? 'bg-stone-800 text-white'
-                  : 'bg-stone-100 hover:bg-stone-200 text-stone-600'
+                  ? 'bg-[#C19A6B] text-[#2C2621]'
+                  : 'bg-white/60 hover:bg-[#2C2621]/5 text-[#2C2621]/70 border border-[#2C2621]/10'
               }`}
             >
               {isMy ? cat.labelMy : cat.labelEn}
@@ -123,70 +107,51 @@ export const RecipeTemplatesSection: React.FC<RecipeTemplatesSectionProps> = ({
         </div>
       </div>
 
-      {/* Featured Recipe Hero Card */}
+      {/* Featured Recipe Editorial Hero */}
       {featuredRecipe && (
-        <div className="bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 rounded-2xl sm:rounded-3xl p-4 sm:p-7 lg:p-8 text-white shadow-xl shadow-orange-600/20 relative overflow-hidden group">
-          <div className="absolute -right-6 -bottom-6 opacity-10 sm:opacity-15 pointer-events-none">
-            <Flame className="w-48 h-48 sm:w-64 sm:h-64 text-white" />
-          </div>
-
-          <div className="relative z-10 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-2 sm:mb-3">
-              {featuredRecipe.countryFlag && (
-                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-xs flex items-center gap-1">
-                  <span>{featuredRecipe.countryFlag}</span>
-                  <span>{featuredRecipe.countryName}</span>
-                </span>
+        <div className="bg-[#2C2621] rounded-xl p-6 sm:p-8 text-[#FFFFF0] relative overflow-hidden">
+          <div className="max-w-2xl space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-[#C19A6B]">
+              <span>{isMy ? 'အထူးအကြံပြု ဟင်းပွဲ' : 'Featured Recipe'}</span>
+              {featuredRecipe.countryName && (
+                <>
+                  <span>·</span>
+                  <span>{featuredRecipe.countryFlag} {featuredRecipe.countryName}</span>
+                </>
               )}
-              <span className="text-[11px] sm:text-xs font-black px-2.5 py-0.5 rounded-full bg-white text-orange-700 uppercase tracking-wider shadow-xs">
-                ⭐ {isMy ? 'အထူးအကြံပြု ဟင်းပွဲ' : 'Featured Recipe'}
-              </span>
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-black/25">
-                {featuredRecipe.difficulty}
-              </span>
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-black/25">
-                ⏱️ {featuredRecipe.prepTimeMinutes + featuredRecipe.cookTimeMinutes} {getUIText('minutes', language)}
-              </span>
+              <span>·</span>
+              <span>{featuredRecipe.prepTimeMinutes + featuredRecipe.cookTimeMinutes} {getUIText('minutes', language)}</span>
             </div>
 
-            <h3 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight leading-snug">
+            <h3 className="text-2xl sm:text-3xl font-bold tracking-tight leading-snug text-[#FFFFF0]">
               {isMy ? featuredRecipe.titleMy : featuredRecipe.titleEn || featuredRecipe.titleNative}
             </h3>
-            <p className="text-xs sm:text-sm text-amber-100 font-medium mt-0.5">
-              {isMy ? featuredRecipe.titleEn : featuredRecipe.titleMy} {featuredRecipe.titleNative && `• ${featuredRecipe.titleNative}`}
+            <p className="text-xs sm:text-sm text-[#FFFFF0]/65 font-medium">
+              {isMy ? featuredRecipe.titleEn : featuredRecipe.titleMy} {featuredRecipe.titleNative && `· ${featuredRecipe.titleNative}`}
             </p>
 
-            <p className="text-xs sm:text-sm text-white/95 mt-2 leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#FFFFF0]/85 leading-relaxed">
               {featuredRecipe.tagline}
             </p>
 
-            {/* Main ingredients chips */}
-            <div className="mt-4 flex flex-wrap gap-1.5">
-              {featuredRecipe.mainIngredientsUsed.map((ing, i) => (
-                <span
-                  key={i}
-                  className="text-xs bg-black/25 px-2.5 py-1 rounded-lg backdrop-blur-xs text-white font-medium"
-                >
-                  {ing}
-                </span>
-              ))}
-            </div>
+            <p className="text-xs text-[#C19A6B] font-medium pt-1">
+              {featuredRecipe.mainIngredientsUsed.join(' · ')}
+            </p>
 
-            {/* Quick Actions */}
-            <div className="mt-5 sm:mt-6 flex flex-wrap gap-2 sm:gap-3">
+            <div className="pt-3 flex flex-wrap gap-3">
               <button
                 type="button"
                 onClick={() => onStartCooking(featuredRecipe)}
-                className="py-2.5 sm:py-3 px-5 sm:px-6 rounded-2xl bg-white text-orange-900 hover:bg-amber-50 active:scale-95 font-black text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-all cursor-pointer min-h-[44px]"
+                className="py-2.5 px-5 rounded-lg bg-[#C19A6B] hover:bg-[#d2ac7e] text-[#2C2621] font-bold text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer min-h-[44px]"
               >
-                <Play className="w-4 h-4 fill-current text-orange-600 shrink-0" />
+                <Play className="w-4 h-4 fill-current shrink-0" />
                 <span>{getUIText('startCooking', language)}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onSelectRecipe(featuredRecipe)}
-                className="py-2.5 sm:py-3 px-4 sm:px-5 rounded-2xl bg-white/20 hover:bg-white/30 backdrop-blur-md active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 border border-white/30 transition-all cursor-pointer min-h-[44px]"
+                className="py-2.5 px-5 rounded-lg bg-white/10 hover:bg-white/15 text-[#FFFFF0] font-semibold text-xs sm:text-sm flex items-center gap-1.5 border border-white/20 transition-colors cursor-pointer min-h-[44px]"
               >
                 <span>{getUIText('viewDetails', language)}</span>
                 <ChevronRight className="w-4 h-4 shrink-0" />
@@ -196,8 +161,8 @@ export const RecipeTemplatesSection: React.FC<RecipeTemplatesSectionProps> = ({
         </div>
       )}
 
-      {/* Grid of All Filtered Templates */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+      {/* Grid of Filtered Templates */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {filteredTemplates.map((template) => {
           const bookmarked = isBookmarked(template);
           const totalTime = template.prepTimeMinutes + template.cookTimeMinutes;
@@ -205,33 +170,25 @@ export const RecipeTemplatesSection: React.FC<RecipeTemplatesSectionProps> = ({
           return (
             <div
               key={template.id}
-              className="bg-white rounded-2xl sm:rounded-3xl border border-amber-200/80 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group"
+              className="ivory-card rounded-xl hover:border-[#2C2621]/30 transition-all duration-200 flex flex-col justify-between overflow-hidden group"
             >
               <div>
-                {/* Card Header */}
-                <div className="p-4 sm:p-5 pb-3 bg-gradient-to-b from-amber-50/60 to-white border-b border-amber-100">
+                <div className="p-5 pb-4 border-b border-[#2C2621]/10">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {template.countryFlag && (
-                        <span className="text-sm px-1.5 py-0.5 rounded-lg bg-white border border-stone-200 shadow-xs" title={template.countryName}>
-                          {template.countryFlag}
-                        </span>
-                      )}
-                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-600 text-white">
-                        {template.category}
-                      </span>
-                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 border border-stone-200">
-                        {template.difficulty}
-                      </span>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-[#2C2621]/65 uppercase tracking-wider">
+                      {template.countryFlag && <span>{template.countryFlag}</span>}
+                      <span className="font-semibold text-[#2C2621]/85">{template.category}</span>
+                      <span>·</span>
+                      <span>{template.difficulty}</span>
                     </div>
 
                     <button
                       type="button"
                       onClick={() => onToggleBookmark(template)}
-                      className={`p-2 rounded-xl transition-colors cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center ${
+                      className={`p-2 rounded-md transition-colors cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center ${
                         bookmarked
-                          ? 'bg-amber-500 text-white'
-                          : 'bg-stone-100 text-stone-500 hover:text-amber-600 hover:bg-amber-50'
+                          ? 'bg-[#2C2621] text-[#C19A6B]'
+                          : 'bg-[#FFFFF0] text-[#2C2621]/50 hover:text-[#2C2621] border border-[#2C2621]/12'
                       }`}
                       title="Bookmark"
                     >
@@ -239,75 +196,66 @@ export const RecipeTemplatesSection: React.FC<RecipeTemplatesSectionProps> = ({
                     </button>
                   </div>
 
-                  <h3 className="mt-2.5 sm:mt-3 text-base sm:text-lg font-bold text-stone-900 group-hover:text-amber-800 transition-colors leading-snug">
+                  <h3
+                    onClick={() => onSelectRecipe(template)}
+                    className="mt-2.5 text-lg font-bold text-[#2C2621] group-hover:text-[#8A673D] transition-colors leading-snug cursor-pointer"
+                  >
                     {isMy ? template.titleMy : template.titleEn || template.titleNative}
                   </h3>
-                  <p className="text-xs text-stone-500 font-medium mt-0.5">
-                    {isMy ? template.titleEn : template.titleMy} {template.titleNative && `• ${template.titleNative}`}
+                  <p className="text-xs text-[#2C2621]/55 font-medium mt-0.5">
+                    {isMy ? template.titleEn : template.titleMy} {template.titleNative && `· ${template.titleNative}`}
                   </p>
 
-                  <p className="text-xs text-stone-600 mt-2 line-clamp-2 leading-relaxed">
+                  <p className="text-xs text-[#2C2621]/70 mt-2 line-clamp-2 leading-relaxed">
                     {template.tagline}
                   </p>
                 </div>
 
-                {/* Quick Stats Grid */}
-                <div className="px-4 sm:px-5 py-2.5 grid grid-cols-3 gap-1.5 sm:gap-2 border-b border-stone-100 bg-stone-50/50 text-center">
-                  <div className="p-1 rounded-xl bg-white border border-stone-200/80">
-                    <span className="text-[10px] text-stone-500 block">{getUIText('cookTime', language)}</span>
-                    <span className="text-xs font-bold text-stone-800 flex items-center justify-center gap-1 mt-0.5">
-                      <Clock className="w-3 h-3 text-amber-600 shrink-0" />
-                      <span className="truncate">{totalTime} {getUIText('minutes', language)}</span>
+                <div className="px-5 py-2.5 grid grid-cols-3 divide-x divide-[#2C2621]/10 border-b border-[#2C2621]/10 bg-[#FFFFF0]/60 text-center">
+                  <div className="px-1">
+                    <span className="ivory-label !text-[9px] block">{getUIText('cookTime', language)}</span>
+                    <span className="text-xs font-semibold font-mono tabular-nums text-[#2C2621] flex items-center justify-center gap-1 mt-0.5">
+                      <Clock className="w-3 h-3 text-[#C19A6B] shrink-0" />
+                      <span>{totalTime} {getUIText('minutes', language)}</span>
                     </span>
                   </div>
 
-                  <div className="p-1 rounded-xl bg-white border border-stone-200/80">
-                    <span className="text-[10px] text-stone-500 block">{getUIText('servings', language)}</span>
-                    <span className="text-xs font-bold text-stone-800 block mt-0.5 truncate">
+                  <div className="px-1">
+                    <span className="ivory-label !text-[9px] block">{getUIText('servings', language)}</span>
+                    <span className="text-xs font-semibold font-mono tabular-nums text-[#2C2621] block mt-0.5">
                       {template.servings} {getUIText('persons', language)}
                     </span>
                   </div>
 
-                  <div className="p-1 rounded-xl bg-white border border-stone-200/80">
-                    <span className="text-[10px] text-stone-500 block">{getUIText('stepsTab', language)}</span>
-                    <span className="text-xs font-bold text-stone-800 block mt-0.5 truncate">
+                  <div className="px-1">
+                    <span className="ivory-label !text-[9px] block">{getUIText('stepsTab', language)}</span>
+                    <span className="text-xs font-semibold font-mono tabular-nums text-[#2C2621] block mt-0.5">
                       {template.steps.length} {getUIText('step', language)}
                     </span>
                   </div>
                 </div>
 
-                {/* Ingredients snippet */}
-                <div className="p-4 sm:p-5 space-y-2">
-                  <div className="flex flex-wrap gap-1">
-                    {template.ingredients.slice(0, 4).map((ing, i) => (
-                      <span
-                        key={i}
-                        className="text-[11px] px-2 py-0.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200"
-                      >
-                        {isMy ? ing.itemMy : ing.itemEn}
-                      </span>
-                    ))}
+                <div className="p-5 space-y-2">
+                  <p className="text-xs text-[#2C2621]/80 leading-relaxed">
+                    {template.ingredients.slice(0, 4).map((ing) => (isMy ? ing.itemMy : ing.itemEn)).join(' · ')}
                     {template.ingredients.length > 4 && (
-                      <span className="text-[11px] px-2 py-0.5 rounded-lg bg-stone-100 text-stone-600 font-semibold">
-                        +{template.ingredients.length - 4}
-                      </span>
+                      <span className="text-[#2C2621]/50 font-mono ml-1">+{template.ingredients.length - 4}</span>
                     )}
-                  </div>
+                  </p>
 
                   {template.chefTips && (
-                    <p className="text-[11px] text-stone-600 italic bg-amber-50/50 p-2 rounded-xl border border-amber-100 line-clamp-2">
-                      💡 {template.chefTips}
+                    <p className="text-[11px] text-[#2C2621]/65 italic pt-1 border-t border-[#2C2621]/8 line-clamp-2">
+                      {template.chefTips}
                     </p>
                   )}
                 </div>
               </div>
 
-              {/* Action buttons */}
-              <div className="p-4 sm:p-5 pt-0 flex gap-2">
+              <div className="p-5 pt-0 flex gap-2.5">
                 <button
                   type="button"
                   onClick={() => onSelectRecipe(template)}
-                  className="flex-1 py-2 px-3 text-xs font-bold text-stone-800 bg-stone-100 hover:bg-stone-200 active:bg-stone-300 rounded-xl transition-colors text-center border border-stone-200 flex items-center justify-center gap-1 cursor-pointer min-h-[42px]"
+                  className="flex-1 py-2.5 px-3 text-xs font-semibold text-[#2C2621] bg-[#FFFFF0] hover:bg-[#2C2621]/5 rounded-lg transition-colors text-center border border-[#2C2621]/20 flex items-center justify-center gap-1 cursor-pointer min-h-[42px]"
                 >
                   <span>{getUIText('viewDetails', language)}</span>
                   <ChevronRight className="w-3.5 h-3.5 shrink-0" />
@@ -316,9 +264,9 @@ export const RecipeTemplatesSection: React.FC<RecipeTemplatesSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => onStartCooking(template)}
-                  className="flex-1 py-2 px-3 text-xs font-bold text-white rounded-xl transition-all shadow-md text-center flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer min-h-[42px] bg-amber-600 hover:bg-amber-700 shadow-amber-600/20"
+                  className="flex-1 py-2.5 px-3 text-xs font-semibold text-[#FFFFF0] bg-[#2C2621] hover:bg-[#3f3730] rounded-lg transition-colors text-center flex items-center justify-center gap-1.5 cursor-pointer min-h-[42px]"
                 >
-                  <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                  <Play className="w-3.5 h-3.5 fill-current text-[#C19A6B] shrink-0" />
                   <span>{getUIText('startCooking', language)}</span>
                 </button>
               </div>

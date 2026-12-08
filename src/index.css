@@ -1,21 +1,56 @@
 @import "tailwindcss";
 
+@theme {
+  --font-serif: 'Playfair Display', 'Noto Sans Myanmar', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans Myanmar', 'Pyidaungsu', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
 @layer base {
+  :root {
+    --ivory-bg: #FFFFF0;
+    --ivory-surface: rgba(255, 255, 255, 0.55);
+    --ivory-ink: #2C2621;
+    --ivory-accent: #C19A6B;
+  }
+
   html {
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
     overflow-x: hidden;
+    background-color: #FFFFF0;
+    color: #2C2621;
   }
 
   body {
-    font-family: 'Noto Sans Myanmar', 'Pyidaungsu', 'Padauk', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    line-height: 1.7;
-    letter-spacing: 0.01em;
+    font-family: var(--font-sans);
+    background-color: #FFFFF0;
+    color: #2C2621;
+    line-height: 1.65;
+    letter-spacing: 0.005em;
     overflow-x: hidden;
     min-height: 100vh;
     min-height: 100dvh;
     -webkit-tap-highlight-color: transparent;
   }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-serif);
+    letter-spacing: -0.02em;
+  }
+}
+
+.ivory-label {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: rgba(44, 38, 33, 0.6);
+}
+
+.ivory-card {
+  border: 1px solid rgba(44, 38, 33, 0.12);
+  background: rgba(255, 255, 255, 0.52);
 }
 
 /* Safe area padding utilities for mobile phones */
@@ -36,11 +71,11 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d6d3d1;
+  background: rgba(44, 38, 33, 0.2);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #a8a29e;
+  background: rgba(44, 38, 33, 0.35);
 }
 
 /* Hide scrollbar utility for clean mobile chip carousels */

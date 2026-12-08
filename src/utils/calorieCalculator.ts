@@ -196,25 +196,25 @@ export function getCalorieBadgeDetails(
     case 'low':
       return {
         label: isMy ? 'ကယ်လိုရီနည်း (Low Cal)' : 'Low Calorie',
-        bgClass: 'bg-emerald-50',
-        textClass: 'text-emerald-700',
-        borderClass: 'border-emerald-300',
+        bgClass: 'bg-[#3F624D]/10',
+        textClass: 'text-[#3F624D]',
+        borderClass: 'border-[#3F624D]/30',
         icon: '🥗',
       };
     case 'moderate':
       return {
         label: isMy ? 'ကယ်လိုရီ သင့်တင့်' : 'Moderate Cal',
-        bgClass: 'bg-amber-50',
-        textClass: 'text-amber-800',
-        borderClass: 'border-amber-300',
+        bgClass: 'bg-[#C19A6B]/15',
+        textClass: 'text-[#2C2621]',
+        borderClass: 'border-[#C19A6B]/40',
         icon: '⚖️',
       };
     case 'high':
       return {
         label: isMy ? 'ကယ်လိုရီများ' : 'High Calorie',
-        bgClass: 'bg-rose-50',
-        textClass: 'text-rose-800',
-        borderClass: 'border-rose-300',
+        bgClass: 'bg-rose-900/8',
+        textClass: 'text-rose-900',
+        borderClass: 'border-rose-900/25',
         icon: '🔥',
       };
   }

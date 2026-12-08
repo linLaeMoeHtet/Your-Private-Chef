@@ -179,18 +179,18 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-stone-950/95 backdrop-blur-md flex flex-col text-white animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 bg-[#1B1714]/98 backdrop-blur-md flex flex-col text-[#FFFFF0] animate-in fade-in duration-200">
       {/* Top Navbar */}
-      <div className="p-3 sm:p-5 border-b border-stone-800 flex items-center justify-between bg-stone-900/90 shrink-0">
+      <div className="p-3 sm:p-5 border-b border-white/10 flex items-center justify-between bg-[#2C2621] shrink-0">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-amber-600 flex items-center justify-center text-white shadow-md shrink-0">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-[#C19A6B] flex items-center justify-center text-[#2C2621] shrink-0">
             <ChefHat className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-[11px] sm:text-xs text-amber-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
-              <span>{isMy ? 'မီးဖိုချောင် လက်ထောက်' : 'Cooking Assistant'}</span>
+            <div className="text-[11px] font-mono text-[#C19A6B] uppercase tracking-wider">
+              Your Private Chef · {isMy ? 'ချက်ပြုတ်မုဒ်' : 'Cooking Mode'}
             </div>
-            <h2 className="text-sm sm:text-lg font-extrabold text-white truncate max-w-[200px] xs:max-w-xs sm:max-w-md">
+            <h2 className="text-sm sm:text-lg font-serif font-bold text-[#FFFFF0] truncate max-w-[200px] xs:max-w-xs sm:max-w-md">
               {recipe.titleMy}
             </h2>
           </div>
@@ -198,7 +198,7 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
 
         <button
           onClick={onClose}
-          className="p-2 rounded-xl sm:rounded-2xl bg-stone-800 hover:bg-stone-700 text-stone-300 hover:text-white transition-colors cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
+          className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-[#FFFFF0]/80 hover:text-[#FFFFF0] transition-colors cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
           title="Exit Cooking Mode"
         >
           <X className="w-5 h-5" />
@@ -212,7 +212,7 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
             <div className="space-y-4 sm:space-y-6">
               {/* Progress Indicator */}
               <div className="space-y-1.5 sm:space-y-2">
-                <div className="flex items-center justify-between text-xs sm:text-sm font-semibold text-stone-400">
+                <div className="flex items-center justify-between text-xs sm:text-sm font-mono text-[#FFFFF0]/60">
                   <span>
                     {isMy
                       ? `အဆင့် ${currentStepIndex + 1} / ${steps.length}`
@@ -222,9 +222,9 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
                     {Math.round(((currentStepIndex + 1) / steps.length) * 100)}% {isMy ? 'ပြီးစီး' : 'Done'}
                   </span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-stone-800 overflow-hidden">
+                <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-amber-500 to-orange-500 transition-all duration-300"
+                    className="h-full bg-[#C19A6B] transition-all duration-300"
                     style={{
                       width: `${((currentStepIndex + 1) / steps.length) * 100}%`,
                     }}

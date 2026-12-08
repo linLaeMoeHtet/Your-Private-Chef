@@ -1,16 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   Salad,
-  Flame,
-  Sparkles,
-  Filter,
-  CheckCircle2,
-  ChefHat,
-  HeartPulse,
   Scale,
-  Soup,
-  Fish,
-  Utensils,
   ArrowRight,
 } from 'lucide-react';
 import { Recipe, SupportedLanguage } from '../types';
@@ -25,7 +16,7 @@ interface LowCalorieSectionProps {
   onToggleBookmark: (recipe: Recipe) => void;
   isBookmarked: (recipe: Recipe) => boolean;
   onLoadIntoGenerator?: (ingredients: string[], cuisine: string) => void;
-  customRecipes?: Recipe[]; // Optional dynamic generated recipes passed in
+  customRecipes?: Recipe[];
 }
 
 export const LowCalorieSection: React.FC<LowCalorieSectionProps> = ({
@@ -41,10 +32,8 @@ export const LowCalorieSection: React.FC<LowCalorieSectionProps> = ({
   const [selectedKcalRange, setSelectedKcalRange] = useState<'all' | 'under150' | '150to250' | '250to350'>('all');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
-  // Combined pool: prioritize custom generated low-cal recipes if present, plus curated library
   const allPool = useMemo(() => {
     if (customRecipes && customRecipes.length > 0) {
-      // Merge custom generated with library without duplicate IDs
       const customIds = new Set(customRecipes.map((r) => r.id));
       const rest = LOW_CALORIE_RECIPES.filter((r) => !customIds.has(r.id));
       return [...customRecipes, ...rest];
@@ -52,17 +41,14 @@ export const LowCalorieSection: React.FC<LowCalorieSectionProps> = ({
     return LOW_CALORIE_RECIPES;
   }, [customRecipes]);
 
-  // Filtered recipes
   const filteredRecipes = useMemo(() => {
     return allPool.filter((recipe) => {
       const kcal = recipe.nutrition?.caloriesPerServing || parseKcalNumber(recipe.estimatedCalories);
 
-      // Kcal range filter
       if (selectedKcalRange === 'under150' && kcal > 150) return false;
       if (selectedKcalRange === '150to250' && (kcal < 150 || kcal > 250)) return false;
       if (selectedKcalRange === '250to350' && (kcal < 250 || kcal > 350)) return false;
 
-      // Category filter
       if (selectedCategory !== 'all') {
         if (!recipe.category.includes(selectedCategory)) return false;
       }
@@ -73,123 +59,83 @@ export const LowCalorieSection: React.FC<LowCalorieSectionProps> = ({
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      {/* Hero Low-Calorie Section Banner */}
-      <div className="bg-gradient-to-r from-emerald-700 via-teal-700 to-emerald-800 rounded-3xl p-5 sm:p-7 text-white shadow-xl shadow-emerald-900/10 border border-emerald-600/60 relative overflow-hidden">
-        {/* Subtle decorative background circle */}
-        <div className="absolute -right-12 -top-12 w-48 h-48 bg-emerald-500/20 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
-          <div className="space-y-2 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider bg-white/20 backdrop-blur-xs text-emerald-100 px-3 py-1 rounded-full flex items-center gap-1.5 border border-white/20">
-                <Salad className="w-3.5 h-3.5" />
-                <span>{isMy ? 'ကယ်လိုရီနည်း အထူးကဏ္ဍ' : 'Low-Calorie Section'}</span>
+      {/* Editorial Low-Calorie Header Card */}
+      <div className="ivory-card rounded-xl p-6 sm:p-8 border-[#3F624D]/25 bg-[#FFFFF0]/80">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2.5 max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2 ivory-label">
+              <span className="text-[#3F624D] font-semibold">
+                {isMy ? 'ကယ်လိုရီနည်း အထူးကဏ္ဍ' : 'Healthy Picks'}
               </span>
-              <span className="text-xs font-bold bg-amber-400 text-stone-900 px-2.5 py-0.5 rounded-full shadow-xs">
-                🔥 &lt; 350 kcal / ပွဲ
-              </span>
-              <span className="text-xs font-bold bg-emerald-900/60 text-emerald-200 px-2 py-0.5 rounded-full border border-emerald-500/40">
-                {filteredRecipes.length} {isMy ? 'မျိုး ရရှိနိုင်' : 'dishes'}
-              </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono">&lt; 350 kcal / serving</span>
+              <span aria-hidden="true">·</span>
+              <span>{filteredRecipes.length} {isMy ? 'မျိုး' : 'dishes'}</span>
             </div>
 
-            <h2 className="text-xl sm:text-3xl font-black tracking-tight leading-snug">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[#2C2621] leading-snug">
               {isMy
                 ? 'ကယ်လိုရီနည်းသော ကျန်းမာရေးနှင့်ညီညွတ်သည့် ဟင်းချက်နည်းများ'
-                : 'Delicious Low-Calorie & Healthy Home Recipes'}
+                : 'Low-Calorie & Healthy Home Recipes'}
             </h2>
 
-            <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#2C2621]/70 leading-relaxed">
               {isMy
                 ? 'ဆီပြန်ဟင်းများနေရာတွင် ဆီနည်း၊ အဆီမပါဘဲ ပရိုတင်းနှင့် အမျှင်ဓာတ်ကြွယ်ဝသော ချဉ်ပေါင်ဟင်း၊ ငါးပေါင်း၊ ကြက်ရင်အုံပြုတ်သုပ်နှင့် သီးစုံဟင်းချိုများဖြင့် ကျန်းမာစွာ ဝိတ်ထိန်းနိုင်ပါသည်။'
-                : 'Nutritious, authentic low-calorie dishes under 350 kcal per serving. Designed for healthy living, weight management, and clean eating.'}
+                : 'Curated calorie-conscious recipes under 350 kcal per serving, balanced for clean eating.'}
             </p>
           </div>
 
-          {/* Quick Health Stats Card */}
-          <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3.5 sm:p-4 border border-white/20 shrink-0 space-y-2 text-xs">
-            <div className="flex items-center gap-2 text-emerald-200 font-bold">
-              <HeartPulse className="w-4 h-4 text-rose-300" />
-              <span>{isMy ? 'ကယ်လိုရီ သက်သာမှုနှုန်း' : 'Calorie Savings'}</span>
+          <div className="bg-[#FFFFF0] rounded-lg p-4 border border-[#2C2621]/12 shrink-0 space-y-1">
+            <span className="ivory-label block">{isMy ? 'ကယ်လိုရီ သက်သာမှု' : 'Calorie Savings'}</span>
+            <div className="text-2xl font-serif font-bold text-[#3F624D] font-mono tabular-nums">
+              -60% ~ -80% <span className="text-xs font-normal text-[#2C2621]/60">kcal</span>
             </div>
-            <div className="text-xl sm:text-2xl font-black text-white">
-              -60% ~ -80% <span className="text-xs font-medium text-emerald-200">kcal</span>
-            </div>
-            <p className="text-[11px] text-emerald-100/80 max-w-[200px]">
-              {isMy ? 'သာမန်ဆီပြန်ဟင်းများထက် ကယ်လိုရီ ၃၀၀+ သက်သာပါသည်' : 'Saves 300+ kcal compared to heavy curries'}
+            <p className="text-[11px] text-[#2C2621]/60 max-w-[200px]">
+              {isMy ? 'သာမန်ဆီပြန်ဟင်းများထက် ကယ်လိုရီ ၃၀၀+ သက်သာသည်' : 'Saves 300+ kcal vs heavy curries'}
             </p>
           </div>
         </div>
       </div>
 
       {/* Filter Toolbar */}
-      <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-emerald-200/80 shadow-xs space-y-3.5">
+      <div className="ivory-card rounded-xl p-4 sm:p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          {/* Calorie Range Selector Pills */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-            <span className="text-xs font-bold text-stone-500 shrink-0 mr-1 flex items-center gap-1">
-              <Scale className="w-3.5 h-3.5 text-emerald-600" />
-              <span>{isMy ? 'ကယ်လိုရီ ပမာဏ:' : 'Calorie Cap:'}</span>
+            <span className="text-xs font-semibold text-[#2C2621]/65 shrink-0 mr-1 flex items-center gap-1">
+              <Scale className="w-3.5 h-3.5 text-[#3F624D]" />
+              <span>{isMy ? 'ကယ်လိုရီ:' : 'Cap:'}</span>
             </span>
 
-            <button
-              type="button"
-              onClick={() => setSelectedKcalRange('all')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                selectedKcalRange === 'all'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
-              }`}
-            >
-              {isMy ? 'အားလုံး (< 350 kcal)' : 'All (< 350 kcal)'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSelectedKcalRange('under150')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                selectedKcalRange === 'under150'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
-              }`}
-            >
-              {isMy ? 'အလွန်နည်း (< 150 kcal)' : 'Ultra Low (< 150 kcal)'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSelectedKcalRange('150to250')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                selectedKcalRange === '150to250'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
-              }`}
-            >
-              {isMy ? '၁၅၀ - ၂၅၀ kcal' : '150 - 250 kcal'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSelectedKcalRange('250to350')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                selectedKcalRange === '250to350'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
-              }`}
-            >
-              {isMy ? '၂၅၀ - ၃၅၀ kcal' : '250 - 350 kcal'}
-            </button>
+            {[
+              { id: 'all', my: 'အားလုံး (< 350 kcal)', en: 'All (< 350 kcal)' },
+              { id: 'under150', my: 'အလွန်နည်း (< 150)', en: '< 150 kcal' },
+              { id: '150to250', my: '၁၅၀ - ၂၅၀', en: '150 - 250' },
+              { id: '250to350', my: '၂၅၀ - ၃၅၀', en: '250 - 350' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setSelectedKcalRange(opt.id as any)}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all shrink-0 cursor-pointer ${
+                  selectedKcalRange === opt.id
+                    ? 'bg-[#2C2621] text-[#FFFFF0]'
+                    : 'bg-[#FFFFF0] text-[#2C2621]/75 border border-[#2C2621]/12 hover:border-[#2C2621]/30'
+                }`}
+              >
+                {isMy ? opt.my : opt.en}
+              </button>
+            ))}
           </div>
 
-          {/* Category quick dropdown or tags */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-xs font-bold text-stone-500 shrink-0">
-              {isMy ? 'ဟင်းအမျိုးအစား:' : 'Type:'}
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-xs font-semibold text-[#2C2621]/65 shrink-0">
+              {isMy ? 'အမျိုးအစား:' : 'Type:'}
             </span>
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="text-xs font-bold px-3 py-1.5 rounded-xl border border-stone-300 bg-white text-stone-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+              className="text-xs font-semibold px-3 py-1.5 rounded-md border border-[#2C2621]/20 bg-[#FFFFF0] text-[#2C2621] focus:outline-none focus:border-[#2C2621] cursor-pointer"
             >
               <option value="all">{isMy ? 'အားလုံး (All Types)' : 'All Types'}</option>
               <option value="ဟင်းခါး">{isMy ? 'ဟင်းခါး / စွပ်ပြုတ် (Soups)' : 'Soups'}</option>
@@ -203,9 +149,9 @@ export const LowCalorieSection: React.FC<LowCalorieSectionProps> = ({
 
       {/* Low-Calorie Recipes Grid */}
       {filteredRecipes.length === 0 ? (
-        <div className="p-8 text-center bg-white rounded-3xl border border-stone-200 text-stone-500 space-y-2">
-          <Salad className="w-8 h-8 text-emerald-400 mx-auto" />
-          <p className="font-bold text-sm text-stone-700">
+        <div className="p-8 text-center ivory-card rounded-xl text-[#2C2621]/65 space-y-2">
+          <Salad className="w-8 h-8 text-[#3F624D] mx-auto" />
+          <p className="font-semibold text-sm text-[#2C2621]">
             {isMy ? 'ရွေးချယ်ထားသော အတိုင်းအတာအတွင်း ဟင်းချက်နည်း မတွေ့ရှိပါ' : 'No recipes match this calorie range'}
           </p>
           <button
@@ -214,23 +160,15 @@ export const LowCalorieSection: React.FC<LowCalorieSectionProps> = ({
               setSelectedKcalRange('all');
               setSelectedCategory('all');
             }}
-            className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer"
+            className="text-xs font-semibold text-[#3F624D] hover:underline cursor-pointer"
           >
             {isMy ? 'Filter အားလုံး ပြန်ဖွင့်မည်' : 'Reset filters'}
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredRecipes.map((recipe) => (
-            <div key={recipe.id} className="relative">
-              {/* Special Low Calorie Ribbon Banner */}
-              <div className="absolute top-2 left-2 z-10 pointer-events-none">
-                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-600 text-white shadow-xs flex items-center gap-1">
-                  <span>🥗</span>
-                  <span>{recipe.nutrition?.caloriesPerServing || parseKcalNumber(recipe.estimatedCalories)} kcal</span>
-                </span>
-              </div>
-
+            <div key={recipe.id} className="flex flex-col">
               <RecipeCard
                 recipe={recipe}
                 language={language}
@@ -241,11 +179,11 @@ export const LowCalorieSection: React.FC<LowCalorieSectionProps> = ({
               />
 
               {onLoadIntoGenerator && (
-                <div className="mt-1.5 text-center">
+                <div className="mt-2 text-center">
                   <button
                     type="button"
                     onClick={() => onLoadIntoGenerator(recipe.mainIngredientsUsed, recipe.category)}
-                    className="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 flex items-center justify-center gap-1 mx-auto py-1 px-2.5 rounded-lg hover:bg-emerald-50 transition-colors cursor-pointer"
+                    className="text-[11px] font-semibold text-[#3F624D] hover:text-[#2C2621] flex items-center justify-center gap-1 mx-auto py-1 px-2.5 rounded hover:bg-[#3F624D]/10 transition-colors cursor-pointer"
                   >
                     <span>{isMy ? 'ဤပစ္စည်းများဖြင့် AI ထံမှ အသစ်တောင်းမည်' : 'Load ingredients into AI Chef'}</span>
                     <ArrowRight className="w-3 h-3" />

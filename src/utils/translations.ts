@@ -132,13 +132,13 @@ export const COUNTRY_OPTIONS: CountryCuisineOption[] = [
 
 export const UI_STRINGS = {
   appTitle: {
-    my: 'မီးဖိုချောင် AI စားဖိုမှူး',
-    en: 'Kitchen Chef AI',
-    th: 'เชฟเอไอประจำครัว',
-    zh: '智能厨房大厨 AI',
-    km: 'មេចុងភៅឆ្លាតវៃ AI',
-    lo: 'ພໍ່ຄົວອັດສະລິຍະ AI',
-    es: 'Chef de Cocina con IA',
+    my: 'Your Private Chef',
+    en: 'Your Private Chef',
+    th: 'Your Private Chef',
+    zh: 'Your Private Chef',
+    km: 'Your Private Chef',
+    lo: 'Your Private Chef',
+    es: 'Your Private Chef',
   },
   logoTagName: {
     my: 'Your Private Chef',
@@ -150,13 +150,13 @@ export const UI_STRINGS = {
     es: 'Your Private Chef',
   },
   appSubtitle: {
-    my: 'Your Private Chef • မီးဖိုချောင်ရှိ ပစ္စည်းများဖြင့် ဟင်းချက်နည်း အဆင့်ဆင့် ဖန်တီးပေးသူ',
-    en: 'Your Private Chef • Step-by-step smart cooking recipes from ingredients on hand',
-    th: 'Your Private Chef • สร้างสูตรอาหารทีละขั้นตอนจากวัตถุดิบที่คุณมี',
-    zh: 'Your Private Chef • 利用现有食材智能生成个性化精选食谱',
-    km: 'Your Private Chef • បង្កើតរូបមន្តធ្វើម្ហូបជាជំហានៗពីគ្រឿងផ្សំក្នុងផ្ទះបាយ',
-    lo: 'Your Private Chef • ສ້າງສູດອາຫານເທື່ອລະຂັ້ນຕອນຈາກວັດຖຸດິບໃນເຮືອນຄົວ',
-    es: 'Your Private Chef • Recetas paso a paso inteligentes con los ingredientes de tu cocina',
+    my: 'မီးဖိုချောင်ရှိ ပစ္စည်းများဖြင့် ဟင်းချက်နည်း အဆင့်ဆင့် ဖန်တီးပေးသူ',
+    en: 'From your pantry to a gourmet plate, powered by AI.',
+    th: 'สร้างสูตรอาหารทีละขั้นตอนจากวัตถุดิบที่คุณมี',
+    zh: '利用现有食材智能生成个性化精选食谱',
+    km: 'បង្កើតរូបមន្តធ្វើម្ហូបជាជំហានៗពីគ្រឿងផ្សំក្នុងផ្ទះបាយ',
+    lo: 'ສ້າງສູດອາຫານເທື່ອລະຂັ້ນຕອນຈາກວັດຖຸດິບໃນເຮືອນຄົວ',
+    es: 'Recetas paso a paso inteligentes con los ingredientes de tu cocina',
   },
   newRecipe: {
     my: 'ဟင်းအသစ်',

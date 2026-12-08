@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bookmark, Languages, Utensils, Cpu, ChevronDown, Sparkles } from 'lucide-react';
+import { Bookmark, Languages, Utensils, ChevronDown } from 'lucide-react';
 import { ChefLogo } from './ChefLogo';
 import { SupportedLanguage } from '../types';
 import { SUPPORTED_LANGUAGES, getUIText } from '../utils/translations';
@@ -19,7 +19,6 @@ export const Header: React.FC<HeaderProps> = ({
   bookmarkCount,
   onOpenBookmarks,
   onNewSearch,
-  activeModelLabel = 'Google Gemini 3.8 Flash',
 }) => {
   const [showLangMenu, setShowLangMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -37,82 +36,68 @@ export const Header: React.FC<HeaderProps> = ({
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-stone-200/80 shadow-xs">
-      <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
-        {/* Brand / Logo & Tag Name */}
+    <header className="sticky top-0 z-40 bg-[#FFFFF0]/92 backdrop-blur-md border-b border-[#2C2621]/10">
+      <div className="max-w-5xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-3">
+        {/* Brand / Logo */}
         <button
           onClick={onNewSearch}
-          className="flex items-center gap-2.5 sm:gap-3 text-left group transition-transform active:scale-95 min-w-0 flex-shrink cursor-pointer"
+          className="flex items-center gap-3 text-left group transition-opacity hover:opacity-85 min-w-0 flex-shrink cursor-pointer"
         >
-          {/* Minimalist Logo Icon */}
           <ChefLogo size="md" variant="minimal-dark" />
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-              <span className="font-extrabold text-sm sm:text-base md:text-lg text-stone-900 group-hover:text-amber-800 transition-colors tracking-tight truncate">
-                {getUIText('appTitle', language)}
-              </span>
-
-              {/* Tag Name: "Your Private Chef" */}
-              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-stone-900 text-amber-300 border border-stone-800 shadow-2xs tracking-wide shrink-0">
-                <Sparkles className="w-2.5 h-2.5 text-amber-400" />
-                <span>Your Private Chef</span>
-              </span>
-
-              <span className="hidden 2xl:inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-300 truncate max-w-[190px]">
-                <Cpu className="w-3 h-3 text-emerald-600 shrink-0" />
-                <span className="truncate">{activeModelLabel}</span>
-              </span>
-            </div>
-            <p className="text-[11px] text-stone-500 hidden md:block truncate mt-0.5">
+          <div className="min-w-0 flex flex-col">
+            <span className="font-serif font-bold text-base sm:text-lg tracking-tight text-[#2C2621] truncate">
+              Your Private Chef
+            </span>
+            <span className="hidden md:block text-[11px] text-[#2C2621]/55 truncate">
               {getUIText('appSubtitle', language)}
-            </p>
+            </span>
           </div>
         </button>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {/* New Cook / Reset */}
           <button
             onClick={onNewSearch}
-            className="flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm font-semibold text-stone-700 hover:text-amber-700 bg-stone-100 hover:bg-amber-50 active:bg-amber-100 rounded-xl transition-colors border border-stone-200 cursor-pointer min-h-[38px]"
+            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#2C2621] hover:bg-[#2C2621]/5 rounded-lg transition-colors border border-[#2C2621]/15 cursor-pointer min-h-[38px]"
             title={getUIText('newRecipe', language)}
           >
-            <Utensils className="w-4 h-4 text-amber-600 shrink-0" />
+            <Utensils className="w-3.5 h-3.5 text-[#C19A6B] shrink-0" />
             <span className="hidden sm:inline">{getUIText('newRecipe', language)}</span>
           </button>
 
           {/* Bookmarks / Saved */}
           <button
             onClick={onOpenBookmarks}
-            className="relative flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm font-semibold text-stone-700 hover:text-amber-700 bg-stone-100 hover:bg-amber-50 active:bg-amber-100 rounded-xl transition-colors border border-stone-200 cursor-pointer min-h-[38px]"
+            className="relative flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#2C2621] hover:bg-[#2C2621]/5 rounded-lg transition-colors border border-[#2C2621]/15 cursor-pointer min-h-[38px]"
             title={getUIText('savedRecipes', language)}
           >
-            <Bookmark className="w-4 h-4 text-amber-600 shrink-0" />
+            <Bookmark className="w-3.5 h-3.5 text-[#C19A6B] shrink-0" />
             <span className="hidden sm:inline">{getUIText('savedRecipes', language)}</span>
             {bookmarkCount > 0 && (
-              <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-black text-white bg-amber-600 rounded-full shadow-xs">
+              <span className="font-mono tabular-nums text-[11px] font-bold text-[#2C2621] bg-[#C19A6B]/25 px-1.5 py-0.2 rounded">
                 {bookmarkCount}
               </span>
             )}
           </button>
 
-          {/* Language Selector Dropdown with 7 languages */}
+          {/* Language Selector Dropdown */}
           <div className="relative" ref={menuRef}>
             <button
               onClick={() => setShowLangMenu(!showLangMenu)}
-              className="flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm font-bold text-amber-900 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 border border-amber-300 rounded-xl transition-colors cursor-pointer min-h-[38px]"
+              className="flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#FFFFF0] bg-[#2C2621] hover:bg-[#3d352e] rounded-lg transition-colors cursor-pointer min-h-[38px]"
               title="Change Language"
             >
-              <Languages className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-              <span className="mr-0.5">{activeLangMeta.flag}</span>
-              <span className="font-semibold">{activeLangMeta.nativeName}</span>
-              <ChevronDown className="w-3 h-3 text-amber-700 shrink-0" />
+              <Languages className="w-3.5 h-3.5 text-[#C19A6B] shrink-0" />
+              <span>{activeLangMeta.flag}</span>
+              <span className="hidden xs:inline">{activeLangMeta.nativeName}</span>
+              <ChevronDown className="w-3 h-3 text-[#FFFFF0]/70 shrink-0" />
             </button>
 
             {showLangMenu && (
-              <div className="absolute right-0 mt-1.5 w-48 bg-white rounded-2xl shadow-xl border border-amber-200 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
-                <div className="px-3 py-1.5 text-[11px] font-bold text-stone-400 uppercase tracking-wider border-b border-stone-100">
+              <div className="absolute right-0 mt-1.5 w-48 bg-[#FFFFF0] rounded-lg shadow-xl border border-[#2C2621]/15 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+                <div className="px-3 py-1.5 ivory-label border-b border-[#2C2621]/10">
                   Select Language
                 </div>
                 {SUPPORTED_LANGUAGES.map((langItem) => {
@@ -126,15 +111,15 @@ export const Header: React.FC<HeaderProps> = ({
                       }}
                       className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between transition-colors cursor-pointer ${
                         isCurrent
-                          ? 'bg-amber-100/70 font-bold text-amber-900'
-                          : 'text-stone-700 hover:bg-amber-50'
+                          ? 'bg-[#C19A6B]/20 font-bold text-[#2C2621]'
+                          : 'text-[#2C2621]/80 hover:bg-[#2C2621]/5'
                       }`}
                     >
                       <div className="flex items-center gap-2">
                         <span className="text-base">{langItem.flag}</span>
                         <span>{langItem.nativeName}</span>
                       </div>
-                      <span className="text-[10px] text-stone-400 uppercase">{langItem.name}</span>
+                      <span className="text-[10px] font-mono text-[#2C2621]/45 uppercase">{langItem.code}</span>
                     </button>
                   );
                 })}

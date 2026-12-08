@@ -53,12 +53,11 @@ async function callGemini(params: {
   model?: string;
 }): Promise<string> {
   // Ordered sequence of capable official Gemini models as defined in gemini-api skill:
-  // Starts with high-availability gemini-flash-latest, followed by 3.1-flash-lite and 3.8-flash
+  // Starts with high-availability gemini-3.1-flash-lite, followed by gemini-flash-latest and gemini-3.8-flash
   const defaultGeminiOrder = [
-    'gemini-flash-latest',
     'gemini-3.1-flash-lite',
+    'gemini-flash-latest',
     'gemini-3.8-flash',
-    'gemini-4-argon',
   ];
 
   let candidateModels: string[];
@@ -129,7 +128,7 @@ async function dispatchAICall(params: {
 }): Promise<string> {
   const targetModel = params.model && params.model.startsWith('gemini')
     ? params.model
-    : 'gemini-flash-latest';
+    : 'gemini-3.1-flash-lite';
 
   return await callGemini({
     systemPrompt: params.systemPrompt,
@@ -147,12 +146,11 @@ app.get(['/api/engine-status', '/engine-status'], (req, res) => {
   res.json({
     activeProvider: 'gemini',
     hasGemini,
-    defaultModel: 'gemini-flash-latest',
+    defaultModel: 'gemini-3.1-flash-lite',
     availableModels: [
-      { id: 'gemini-flash-latest', label: 'Google Gemini Flash (Recommended ⚡)', provider: 'Google Cloud' },
-      { id: 'gemini-3.1-flash-lite', label: 'Google Gemini 3.1 Flash Lite (High Speed 🚀)', provider: 'Google Cloud' },
+      { id: 'gemini-3.1-flash-lite', label: 'Google Gemini 3.1 Flash Lite (High Speed & Reliable 🚀)', provider: 'Google Cloud' },
+      { id: 'gemini-flash-latest', label: 'Google Gemini Flash (Balanced ⚡)', provider: 'Google Cloud' },
       { id: 'gemini-3.8-flash', label: 'Google Gemini 3.8 Flash (Deep Recipe Polish 🍲)', provider: 'Google Cloud' },
-      { id: 'gemini-4-argon', label: 'Google Gemini 4 Argon (Master Culinary Reasoning 🧠)', provider: 'Google Cloud' },
     ],
   });
 });
@@ -444,6 +442,43 @@ app.get(['/api/health', '/health'], (req, res) => {
     geminiKeyConfigured: Boolean(process.env.GEMINI_API_KEY),
     time: new Date().toISOString(),
   });
+});
+
+app.get('/api/test-gemini', async (req, res) => {
+  try {
+    const keyConfigured = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim());
+    if (!keyConfigured) {
+      return res.status(400).json({
+        success: false,
+        message: 'GEMINI_API_KEY is not configured in environment.',
+      });
+    }
+
+    // Test a fast culinary prompt with gemini-3.1-flash-lite
+    const resp = await ai.models.generateContent({
+      model: 'gemini-3.1-flash-lite',
+      contents: 'Generate 1 quick test recipe for "ကြက်သား" in JSON format: {"recipeName": "...", "cookingTime": "15 min", "calories": 250}',
+      config: {
+        responseMimeType: 'application/json',
+        abortSignal: AbortSignal.timeout(15000),
+      },
+    });
+
+    const parsed = safeParseJson(resp.text) || { raw: resp.text };
+    res.json({
+      success: true,
+      model: 'gemini-3.1-flash-lite',
+      keyConfigured: true,
+      recipeTest: parsed,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      status: err?.status,
+      error: err?.message || String(err),
+    });
+  }
 });
 
 async function startServer() {
