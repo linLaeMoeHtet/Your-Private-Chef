@@ -18,16 +18,21 @@ export interface RecipeIngredient {
   itemMy: string;
   itemEn: string;
   amount: string;
+  amountEn?: string;
   isPantryStaple?: boolean;
   note?: string;
+  noteEn?: string;
 }
 
 export interface RecipeStep {
   stepNumber: number;
   title: string;
+  titleEn?: string;
   instruction: string;
+  instructionEn?: string;
   timerMinutes?: number;
   tip?: string;
+  tipEn?: string;
 }
 
 export interface IngredientCalorieDetail {
@@ -52,13 +57,17 @@ export interface Recipe {
   id: string;
   country?: string;
   countryName?: string;
+  countryNameEn?: string;
   countryFlag?: string;
   titleMy: string;
   titleEn: string;
   titleNative?: string;
   tagline: string;
+  taglineEn?: string;
   category: string;
+  categoryEn?: string;
   difficulty: 'လွယ်ကူ' | 'အလယ်အလတ်' | 'ကျွမ်းကျင်' | string;
+  difficultyEn?: string;
   prepTimeMinutes: number;
   cookTimeMinutes: number;
   servings: number;
@@ -68,11 +77,15 @@ export interface Recipe {
   pantryMatchScore: number;
   mainIngredientsUsed: string[];
   missingOrOptionalIngredients: string[];
+  missingOrOptionalIngredientsEn?: string[];
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];
   chefTips?: string;
+  chefTipsEn?: string;
   nutritionHighlights?: string;
+  nutritionHighlightsEn?: string;
   flavorProfile?: string;
+  flavorProfileEn?: string;
   foodConflictWarnings?: FoodConflictWarning[];
   isBookmarked?: boolean;
 }

@@ -6,6 +6,7 @@ export interface SamplePreset {
   titleEn: string;
   descriptionMy: string;
   ingredients: string[];
+  ingredientsEn?: string[];
   cuisine: string;
   imageEmoji: string;
   sampleImageUrl?: string;
@@ -20,6 +21,7 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
     titleEn: 'Eggs & Tomato Home Style',
     descriptionMy: 'မြန်မာအိမ်တိုင်း အလွယ်တကူချက်စားလေ့ရှိသော ကြက်ဥခရမ်းချဉ်သီး မွှေကြော် သို့မဟုတ် ဆီပြန်ဟင်း',
     ingredients: ['ကြက်ဥ', 'ခရမ်းချဉ်သီး', 'ကြက်သွန်နီ', 'ငရုတ်သီးစိမ်း', 'နံနံပင်'],
+    ingredientsEn: ['Eggs', 'Tomato', 'Onion', 'Green Chili', 'Coriander'],
     cuisine: 'မြန်မာဟင်း',
     imageEmoji: '🍳',
   },
@@ -31,6 +33,7 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
     titleEn: 'Chicken & Potato Curry',
     descriptionMy: 'မဆလာနံ့သင်းသင်းဖြင့် အနှစ်ပျစ်ပျစ် မြန်မာ့ရိုးရာ ကြက်သားအာလူးဆီပြန်ဟင်း',
     ingredients: ['ကြက်သား', 'အာလူး', 'ကြက်သွန်နီ', 'ကြက်သွန်ဖြူ', 'ဂျင်း', 'မဆလာ'],
+    ingredientsEn: ['Chicken', 'Potato', 'Onion', 'Garlic', 'Ginger', 'Masala'],
     cuisine: 'ဆီပြန်ဟင်း',
     imageEmoji: '🍗',
   },
@@ -42,6 +45,7 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
     titleEn: 'Tom Yum Prawn & Mushrooms (Thailand)',
     descriptionMy: 'စပါးလင်၊ ရှောက်ဘီလူးရွက်နှင့် သံပရာရည်ဖြင့် သင်းပျံ့စပ်ချဉ်သော ထိုင်းရိုးရာ တုန်ယမ်းဟင်းချို',
     ingredients: ['ပုစွန်', 'မှို', 'စပါးလင်', 'ရှောက်ဘီလူးရွက်', 'သံပရာသီး', 'ငရုတ်သီးစိမ်း'],
+    ingredientsEn: ['Prawn', 'Mushrooms', 'Lemongrass', 'Kaffir Lime Leaf', 'Lime', 'Chili'],
     cuisine: 'ထိုင်းဟင်း',
     imageEmoji: '🦐',
   },
@@ -53,6 +57,7 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
     titleEn: 'Thai Holy Basil Chicken (Pad Kra Pao)',
     descriptionMy: 'ထိုင်းစတိုင် ပင်စိမ်းမွှေးမွှေး စပ်စပ်ကြော်နှင့် ကြက်ဥကြော်',
     ingredients: ['ကြက်သား', 'ပင်စိမ်းရွက်', 'ကြက်သွန်ဖြူ', 'ငရုတ်သီးစိမ်း', 'ကြက်ဥ'],
+    ingredientsEn: ['Chicken', 'Holy Basil', 'Garlic', 'Green Chili', 'Egg'],
     cuisine: 'ထိုင်းဟင်း',
     imageEmoji: '🌿',
   },
@@ -64,6 +69,7 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
     titleEn: 'Mapo Tofu & Minced Pork (China)',
     descriptionMy: 'စီချွမ်ဒေသ၏ လျှာထုံမွှေးစပ် အနှစ်ပျစ်ပျစ် တရုတ်ရိုးရာ မာပိုတို့ဟူးဟင်း',
     ingredients: ['တို့ဟူး', 'ဝက်သား', 'ကြက်သွန်ဖြူ', 'ဂျင်း', 'ငရုတ်သီးစိမ်း', 'ကြက်သွန်မြိတ်'],
+    ingredientsEn: ['Tofu', 'Minced Pork', 'Garlic', 'Ginger', 'Chili', 'Scallion'],
     cuisine: 'တရုတ်ဟင်း',
     imageEmoji: '🍲',
   },
@@ -75,6 +81,7 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
     titleEn: 'Beef Lok Lak with Lime Pepper (Cambodia)',
     descriptionMy: 'ခမာရိုးရာ ငရုတ်ကောင်းနက်နှင့် သံပရာရည်တို့ဖြင့် အမဲသားတုံးကြော်',
     ingredients: ['အမဲသား', 'ငရုတ်ကောင်း', 'သံပရာသီး', 'ကြက်သွန်ဖြူ', 'ခရမ်းချဉ်သီး', 'ကြက်သွန်နီ'],
+    ingredientsEn: ['Beef', 'Black Pepper', 'Lime', 'Garlic', 'Tomato', 'Onion'],
     cuisine: 'ကမ္ဘောဒီးယားဟင်း',
     imageEmoji: '🥩',
   },
@@ -86,6 +93,7 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
     titleEn: 'Lao Herb Minced Chicken Larb (Laos)',
     descriptionMy: 'ဆန်လှော်မှုန့်၊ ပူဒီနာရွက်တို့ဖြင့် သင်းပျံ့လန်းဆန်းသော လာအိုအမျိုးသားရိုးရာ အသားသုပ်',
     ingredients: ['ကြက်သား', 'ပူဒီနာ', 'နံနံပင်', 'သံပရာသီး', 'ငရုတ်သီးစိမ်း'],
+    ingredientsEn: ['Chicken', 'Mint', 'Coriander', 'Lime', 'Green Chili'],
     cuisine: 'လာအိုဟင်း',
     imageEmoji: '🥗',
   },
@@ -97,6 +105,7 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
     titleEn: 'Spanish Potato Omelette (Spain)',
     descriptionMy: 'အာလူး၊ ကြက်သွန်နီတို့ကို သံလွင်ဆီဖြင့် အိစက်နူးညံ့စွာ ဖုတ်ကြော်ထားသော စပိန်ရိုးရာ ကြက်ဥကြော်',
     ingredients: ['ကြက်ဥ', 'အာလူး', 'ကြက်သွန်နီ', 'ဆား', 'ဆီ'],
+    ingredientsEn: ['Eggs', 'Potato', 'Onion', 'Salt', 'Olive Oil'],
     cuisine: 'စပိန်ဟင်း',
     imageEmoji: '🥘',
   },

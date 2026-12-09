@@ -190,7 +190,7 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
 
   // Load sample preset
   const handleApplyPreset = (preset: SamplePreset) => {
-    setIngredients(preset.ingredients);
+    setIngredients(isMy ? preset.ingredients : preset.ingredientsEn || preset.ingredients);
     if (preset.country) {
       setCountryOrigin(preset.country);
     }
@@ -268,7 +268,7 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
                   </span>
                 </div>
                 <p className="text-[11px] text-[#2C2621]/60 truncate">
-                  {preset.ingredients.slice(0, 3).join(' · ')}
+                  {(isMy ? preset.ingredients : preset.ingredientsEn || preset.ingredients).slice(0, 3).join(' · ')}
                   {preset.ingredients.length > 3 ? ` +${preset.ingredients.length - 3}` : ''}
                 </p>
               </button>

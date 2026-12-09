@@ -48,12 +48,12 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-[#2C2621]/65 uppercase tracking-wider">
               {recipe.countryFlag && <span>{recipe.countryFlag}</span>}
               <span className="font-semibold text-[#2C2621]/85">
-                {recipe.category || (isMy ? 'ဟင်းလျာ' : 'Dish')}
+                {isMy ? recipe.category || 'ဟင်းလျာ' : recipe.categoryEn || recipe.category || 'Dish'}
               </span>
               {recipe.difficulty && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span>{recipe.difficulty}</span>
+                  <span>{isMy ? recipe.difficulty : recipe.difficultyEn || recipe.difficulty}</span>
                 </>
               )}
               {recipe.pantryMatchScore && (
@@ -118,7 +118,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
 
           {recipe.tagline && (
             <p className="text-xs text-[#2C2621]/70 mt-2.5 line-clamp-2 leading-relaxed">
-              {recipe.tagline}
+              {isMy ? recipe.tagline : recipe.taglineEn || recipe.tagline}
             </p>
           )}
         </div>
@@ -170,13 +170,16 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
           {recipe.missingOrOptionalIngredients && recipe.missingOrOptionalIngredients.length > 0 && (
             <p className="text-[11px] text-[#8A673D] leading-relaxed">
               {isMy ? 'ထပ်ဆောင်းထည့်နိုင်သော ပစ္စည်း:' : 'Optional:'}{' '}
-              {recipe.missingOrOptionalIngredients.join('၊ ')}
+              {(isMy
+                ? recipe.missingOrOptionalIngredients
+                : recipe.missingOrOptionalIngredientsEn || recipe.missingOrOptionalIngredients
+              ).join(isMy ? '၊ ' : ', ')}
             </p>
           )}
 
           {recipe.chefTips && (
             <p className="text-[11px] text-[#2C2621]/65 italic pt-1 border-t border-[#2C2621]/8 line-clamp-2">
-              {recipe.chefTips}
+              {isMy ? recipe.chefTips : recipe.chefTipsEn || recipe.chefTips}
             </p>
           )}
         </div>

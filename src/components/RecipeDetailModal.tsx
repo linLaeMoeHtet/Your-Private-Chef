@@ -111,15 +111,15 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
           <div className="flex flex-wrap items-center gap-2 mb-2.5 pr-12 text-[11px] font-mono uppercase tracking-wider text-[#C19A6B]">
             {recipe.countryFlag && (
               <span>
-                {recipe.countryFlag} {recipe.countryName}
+                {recipe.countryFlag} {isMy ? recipe.countryName : recipe.countryNameEn || recipe.countryName}
               </span>
             )}
             {recipe.countryFlag && <span aria-hidden="true">·</span>}
-            <span>{recipe.category}</span>
+            <span>{isMy ? recipe.category : recipe.categoryEn || recipe.category}</span>
             {recipe.difficulty && (
               <>
                 <span aria-hidden="true">·</span>
-                <span>{recipe.difficulty}</span>
+                <span>{isMy ? recipe.difficulty : recipe.difficultyEn || recipe.difficulty}</span>
               </>
             )}
             {recipe.pantryMatchScore && (
@@ -141,7 +141,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
 
           {recipe.tagline && (
             <p className="text-xs sm:text-sm text-[#FFFFF0]/80 mt-2 leading-relaxed line-clamp-2">
-              {recipe.tagline}
+              {isMy ? recipe.tagline : recipe.taglineEn || recipe.tagline}
             </p>
           )}
 
@@ -360,7 +360,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                       </span>
                     </div>
                     <div className="text-xs text-[#2C2621]/65 shrink-0 font-mono">
-                      {ing.amount}
+                      {isMy ? ing.amount : ing.amountEn || ing.amount}
                     </div>
                   </div>
                 );
@@ -372,7 +372,12 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                 <Info className="w-4 h-4 text-[#C19A6B] shrink-0 mt-0.5" />
                 <span>
                   {isMy ? 'မဖြစ်မနေ မလိုသော်လည်း ထည့်လျှင်ပိုကောင်းသော ပစ္စည်းများ: ' : 'Optional additions: '}
-                  <strong>{recipe.missingOrOptionalIngredients.join('၊ ')}</strong>
+                  <strong>
+                    {(isMy
+                      ? recipe.missingOrOptionalIngredients
+                      : recipe.missingOrOptionalIngredientsEn || recipe.missingOrOptionalIngredients
+                    ).join(isMy ? '၊ ' : ', ')}
+                  </strong>
                 </span>
               </div>
             )}
@@ -397,7 +402,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                         {step.stepNumber}
                       </span>
                       <h4 className="font-bold text-[#2C2621] text-sm sm:text-base truncate">
-                        {step.title}
+                        {isMy ? step.title : step.titleEn || step.title}
                       </h4>
                     </div>
 
@@ -410,12 +415,12 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                   </div>
 
                   <p className="text-[#2C2621]/80 text-xs sm:text-sm pl-8.5 leading-relaxed">
-                    {step.instruction}
+                    {isMy ? step.instruction : step.instructionEn || step.instruction}
                   </p>
 
                   {step.tip && (
                     <div className="ml-8.5 text-xs text-[#8A673D] bg-[#FFFFF0] p-2.5 rounded-lg border border-[#C19A6B]/30">
-                      <strong>Tip:</strong> {step.tip}
+                      <strong>Tip:</strong> {isMy ? step.tip : step.tipEn || step.tip}
                     </div>
                   )}
                 </div>
@@ -431,7 +436,9 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                   <ChefHat className="w-4 h-4 text-[#C19A6B] shrink-0" />
                   <span>{getUIText('chefTips', language)}</span>
                 </h4>
-                <p className="text-xs text-[#2C2621]/75 leading-relaxed">{recipe.chefTips}</p>
+                <p className="text-xs text-[#2C2621]/75 leading-relaxed">
+                  {isMy ? recipe.chefTips : recipe.chefTipsEn || recipe.chefTips}
+                </p>
               </div>
             )}
 
@@ -442,7 +449,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                   <span>{getUIText('nutritionHighlights', language)}</span>
                 </h4>
                 <p className="text-xs text-[#2C2621]/75 leading-relaxed">
-                  {recipe.nutritionHighlights}
+                  {isMy ? recipe.nutritionHighlights : recipe.nutritionHighlightsEn || recipe.nutritionHighlights}
                 </p>
               </div>
             )}
