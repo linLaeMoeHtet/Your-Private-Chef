@@ -132,6 +132,9 @@ export const POPULAR_INGREDIENTS = [
   { nameMy: 'ဂျင်း', nameEn: 'Ginger', category: 'aromatic' },
   { nameMy: 'ငရုတ်သီးစိမ်း', nameEn: 'Green Chili', category: 'aromatic' },
   { nameMy: 'နံနံပင်', nameEn: 'Coriander', category: 'aromatic' },
+  { nameMy: 'စပါးလင်', nameEn: 'Lemongrass', category: 'aromatic' },
+  { nameMy: 'ပင်စိမ်းရွက်', nameEn: 'Holy Basil', category: 'aromatic' },
+  { nameMy: 'သံပရာသီး', nameEn: 'Lime', category: 'aromatic' },
 ];
 
 export const DEFAULT_PANTRY_STAPLES = [

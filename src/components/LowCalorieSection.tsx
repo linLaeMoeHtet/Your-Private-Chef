@@ -65,7 +65,7 @@ export const LowCalorieSection: React.FC<LowCalorieSectionProps> = ({
           <div className="space-y-2.5 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2 ivory-label">
               <span className="text-[#3F624D] font-semibold">
-                {isMy ? 'ကယ်လိုရီနည်း အထူးကဏ္ဍ' : 'Healthy Picks'}
+                {isMy ? 'Healthy Picks · ကယ်လိုရီနည်း' : 'Healthy Picks'}
               </span>
               <span aria-hidden="true">·</span>
               <span className="font-mono">&lt; 350 kcal / serving</span>
@@ -75,13 +75,13 @@ export const LowCalorieSection: React.FC<LowCalorieSectionProps> = ({
 
             <h2 className="text-2xl sm:text-3xl font-bold text-[#2C2621] leading-snug">
               {isMy
-                ? 'ကယ်လိုရီနည်းသော ကျန်းမာရေးနှင့်ညီညွတ်သည့် ဟင်းချက်နည်းများ'
+                ? 'ကယ်လိုရီနည်းပြီး ကျန်းမာရေးနဲ့ညီညွတ်တဲ့ အိမ်ချက်ဟင်းလျာများ'
                 : 'Low-Calorie & Healthy Home Recipes'}
             </h2>
 
             <p className="text-xs sm:text-sm text-[#2C2621]/70 leading-relaxed">
               {isMy
-                ? 'ဆီပြန်ဟင်းများနေရာတွင် ဆီနည်း၊ အဆီမပါဘဲ ပရိုတင်းနှင့် အမျှင်ဓာတ်ကြွယ်ဝသော ချဉ်ပေါင်ဟင်း၊ ငါးပေါင်း၊ ကြက်ရင်အုံပြုတ်သုပ်နှင့် သီးစုံဟင်းချိုများဖြင့် ကျန်းမာစွာ ဝိတ်ထိန်းနိုင်ပါသည်။'
+                ? 'ဆီပြန်ဟင်းတွေအစား ဆီနည်းနည်းနဲ့ ပရိုတင်း၊ အသီးအရွက် မျှတတဲ့ ချဉ်ပေါင်ဟင်းခါး၊ ငါးပေါင်း၊ ကြက်ရင်အုံသုပ်နဲ့ သီးစုံဟင်းချိုလေးတွေကို စုစည်းပေးထားပါတယ်။'
                 : 'Curated calorie-conscious recipes under 350 kcal per serving, balanced for clean eating.'}
             </p>
           </div>
@@ -92,7 +92,7 @@ export const LowCalorieSection: React.FC<LowCalorieSectionProps> = ({
               -60% ~ -80% <span className="text-xs font-normal text-[#2C2621]/60">kcal</span>
             </div>
             <p className="text-[11px] text-[#2C2621]/60 max-w-[200px]">
-              {isMy ? 'သာမန်ဆီပြန်ဟင်းများထက် ကယ်လိုရီ ၃၀၀+ သက်သာသည်' : 'Saves 300+ kcal vs heavy curries'}
+              {isMy ? 'ပုံမှန်ဆီပြန်ဟင်းတွေထက် ကယ်လိုရီ ၃၀၀+ သက်သာပါတယ်' : 'Saves 300+ kcal vs heavy curries'}
             </p>
           </div>
         </div>
@@ -185,7 +185,7 @@ export const LowCalorieSection: React.FC<LowCalorieSectionProps> = ({
                     onClick={() => onLoadIntoGenerator(recipe.mainIngredientsUsed, recipe.category)}
                     className="text-[11px] font-semibold text-[#3F624D] hover:text-[#2C2621] flex items-center justify-center gap-1 mx-auto py-1 px-2.5 rounded hover:bg-[#3F624D]/10 transition-colors cursor-pointer"
                   >
-                    <span>{isMy ? 'ဤပစ္စည်းများဖြင့် AI ထံမှ အသစ်တောင်းမည်' : 'Load ingredients into AI Chef'}</span>
+                    <span>{isMy ? 'ဒီပစ္စည်းတွေနဲ့ ဟင်းအသစ် ထပ်ရှာမယ်' : 'Cook with these in Your Chef'}</span>
                     <ArrowRight className="w-3 h-3" />
                   </button>
                 </div>

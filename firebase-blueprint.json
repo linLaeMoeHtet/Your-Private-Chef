@@ -1,0 +1,226 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile for Your Private Chef Google Sign-In users.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication user UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name from Google profile.",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Profile avatar URL from Google profile.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "photoURL", "createdAt", "updatedAt"]
+    },
+    "SavedRecipe": {
+      "title": "SavedRecipe",
+      "description": "A recipe bookmarked by a signed-in user in their private recipe collection.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Sanitized document ID matching the Firestore document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "originalId": {
+          "type": "string",
+          "description": "Original recipe identifier from template or generator.",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "countryName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "countryNameEn": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "countryFlag": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "titleMy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "titleEn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "titleNative": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "taglineEn": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "categoryEn": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "difficulty": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "difficultyEn": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "prepTimeMinutes": {
+          "type": "number"
+        },
+        "cookTimeMinutes": {
+          "type": "number"
+        },
+        "servings": {
+          "type": "number"
+        },
+        "estimatedCalories": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "nutrition": {
+          "type": "object"
+        },
+        "isLowCalorie": {
+          "type": "boolean"
+        },
+        "pantryMatchScore": {
+          "type": "number"
+        },
+        "mainIngredientsUsed": {
+          "type": "array"
+        },
+        "missingOrOptionalIngredients": {
+          "type": "array"
+        },
+        "missingOrOptionalIngredientsEn": {
+          "type": "array"
+        },
+        "ingredients": {
+          "type": "array"
+        },
+        "steps": {
+          "type": "array"
+        },
+        "chefTips": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "chefTipsEn": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "nutritionHighlights": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "nutritionHighlightsEn": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "flavorProfile": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "flavorProfileEn": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "foodConflictWarnings": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "titleMy",
+        "titleEn",
+        "tagline",
+        "category",
+        "difficulty",
+        "prepTimeMinutes",
+        "cookTimeMinutes",
+        "servings",
+        "estimatedCalories",
+        "pantryMatchScore",
+        "ingredients",
+        "steps",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private profile document for each authenticated user."
+    },
+    "/users/{userId}/savedRecipes/{recipeId}": {
+      "schema": {
+        "$ref": "#/entities/SavedRecipe"
+      },
+      "description": "Private collection of saved/bookmarked recipes owned by the parent user."
+    }
+  }
+}

@@ -1,0 +1,120 @@
+/**
+ * Security Rules Verification Suite (Dirty Dozen Adversarial Payloads)
+ * Intended for @firebase/rules-unit-testing against Firestore Emulator.
+ */
+
+export const DIRTY_DOZEN_PAYLOADS = [
+  {
+    id: 1,
+    name: 'Unauthenticated Profile Read',
+    operation: 'GET /users/userA',
+    auth: null,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 2,
+    name: 'Cross-User Profile Read',
+    operation: 'GET /users/userA',
+    auth: { uid: 'userB', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 3,
+    name: 'Unverified Email Create',
+    operation: 'CREATE /users/userA',
+    auth: { uid: 'userA', email_verified: false },
+    payload: {
+      uid: 'userA',
+      displayName: 'Test Chef',
+      photoURL: '',
+      createdAt: 'SERVER_TIMESTAMP',
+      updatedAt: 'SERVER_TIMESTAMP',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 4,
+    name: 'Shadow Ghost Field (Privilege Escalation)',
+    operation: 'CREATE /users/userA',
+    auth: { uid: 'userA', email_verified: true },
+    payload: {
+      uid: 'userA',
+      displayName: 'Test Chef',
+      photoURL: '',
+      isAdmin: true,
+      createdAt: 'SERVER_TIMESTAMP',
+      updatedAt: 'SERVER_TIMESTAMP',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 5,
+    name: 'UID Spoofing',
+    operation: 'CREATE /users/userA',
+    auth: { uid: 'userA', email_verified: true },
+    payload: {
+      uid: 'userB',
+      displayName: 'Spoofed Chef',
+      photoURL: '',
+      createdAt: 'SERVER_TIMESTAMP',
+      updatedAt: 'SERVER_TIMESTAMP',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 6,
+    name: 'Timestamp Forgery',
+    operation: 'CREATE /users/userA',
+    auth: { uid: 'userA', email_verified: true },
+    payload: {
+      uid: 'userA',
+      displayName: 'Test Chef',
+      photoURL: '',
+      createdAt: '2020-01-01T00:00:00Z',
+      updatedAt: '2020-01-01T00:00:00Z',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 7,
+    name: 'ID Poisoning',
+    operation: 'CREATE /users/userA/savedRecipes/bad id!!',
+    auth: { uid: 'userA', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 8,
+    name: 'Orphaned Subcollection Write',
+    operation: 'CREATE /users/userA/savedRecipes/recipe-1 (parent missing)',
+    auth: { uid: 'userA', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 9,
+    name: 'Oversized Title Exhaustion',
+    operation: 'CREATE /users/userA/savedRecipes/recipe-1 (titleEn > 200 chars)',
+    auth: { uid: 'userA', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 10,
+    name: 'Empty Ingredients Array / Type Poisoning',
+    operation: 'CREATE /users/userA/savedRecipes/recipe-1 (ingredients: [])',
+    auth: { uid: 'userA', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 11,
+    name: 'Immutable createdAt Mutation',
+    operation: 'UPDATE /users/userA/savedRecipes/recipe-1 (changing createdAt)',
+    auth: { uid: 'userA', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 12,
+    name: 'Cross-User List Query',
+    operation: 'LIST /users/userA/savedRecipes',
+    auth: { uid: 'userB', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+];

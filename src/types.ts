@@ -24,6 +24,12 @@ export interface RecipeIngredient {
   noteEn?: string;
 }
 
+export interface LocalizedStepContent {
+  title: string;
+  instruction: string;
+  tip?: string;
+}
+
 export interface RecipeStep {
   stepNumber: number;
   title: string;
@@ -33,6 +39,7 @@ export interface RecipeStep {
   timerMinutes?: number;
   tip?: string;
   tipEn?: string;
+  translations?: Partial<Record<SupportedLanguage, LocalizedStepContent>>;
 }
 
 export interface IngredientCalorieDetail {
@@ -55,6 +62,7 @@ export interface NutritionInfo {
 
 export interface Recipe {
   id: string;
+  generatedLanguage?: SupportedLanguage;
   country?: string;
   countryName?: string;
   countryNameEn?: string;
@@ -88,9 +96,18 @@ export interface Recipe {
   flavorProfileEn?: string;
   foodConflictWarnings?: FoodConflictWarning[];
   isBookmarked?: boolean;
+  localizedMeta?: Partial<Record<SupportedLanguage, {
+    title?: string;
+    tagline?: string;
+    chefTips?: string;
+    nutritionHighlights?: string;
+    category?: string;
+    difficulty?: string;
+  }>>;
 }
 
 export interface GenerationResult {
+  generatedLanguage?: SupportedLanguage;
   detectedIngredients?: DetectedIngredient[];
   kitchenSummary?: string;
   foodConflictWarnings?: FoodConflictWarning[];

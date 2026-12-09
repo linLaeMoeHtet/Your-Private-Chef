@@ -9,6 +9,16 @@ import {
 import { Recipe, SupportedLanguage } from '../types';
 import { getUIText } from '../utils/translations';
 import { getCalorieBadgeDetails, calculateRecipeNutrition } from '../utils/calorieCalculator';
+import {
+  getLocaleLabel,
+  getLocalizedIngredientName,
+  getLocalizedRecipeCategory,
+  getLocalizedRecipeChefTips,
+  getLocalizedRecipeDifficulty,
+  getLocalizedRecipeSubtitle,
+  getLocalizedRecipeTagline,
+  getLocalizedRecipeTitle,
+} from '../utils/recipeLocale';
 
 interface RecipeCardProps {
   recipe: Recipe;
@@ -34,6 +44,13 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
   const nutrition = recipe.nutrition || calculateRecipeNutrition(recipe);
   const calorieBadge = getCalorieBadgeDetails(nutrition.calorieTier, language);
 
+  const displayTitle = getLocalizedRecipeTitle(recipe, language);
+  const displaySubtitle = getLocalizedRecipeSubtitle(recipe, language);
+  const displayTagline = getLocalizedRecipeTagline(recipe, language);
+  const displayCategory = getLocalizedRecipeCategory(recipe, language);
+  const displayDifficulty = getLocalizedRecipeDifficulty(recipe, language);
+  const displayChefTips = getLocalizedRecipeChefTips(recipe, language);
+
   return (
     <div
       className={`ivory-card rounded-xl transition-all duration-200 flex flex-col justify-between overflow-hidden group hover:border-[#2C2621]/30 ${
@@ -48,19 +65,19 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-[#2C2621]/65 uppercase tracking-wider">
               {recipe.countryFlag && <span>{recipe.countryFlag}</span>}
               <span className="font-semibold text-[#2C2621]/85">
-                {isMy ? recipe.category || 'ဟင်းလျာ' : recipe.categoryEn || recipe.category || 'Dish'}
+                {displayCategory || 'Dish'}
               </span>
-              {recipe.difficulty && (
+              {displayDifficulty && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span>{isMy ? recipe.difficulty : recipe.difficultyEn || recipe.difficulty}</span>
+                  <span>{displayDifficulty}</span>
                 </>
               )}
               {recipe.pantryMatchScore && (
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="text-[#3F624D] font-semibold">
-                    {recipe.pantryMatchScore}% {isMy ? 'ကိုက်ညီ' : 'Match'}
+                    {recipe.pantryMatchScore}% {getLocaleLabel('matchLabel', language)}
                   </span>
                 </>
               )}
@@ -87,21 +104,19 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
           {/* Serif Display Title */}
           <h3
             onClick={() => onSelectRecipe(recipe)}
-            className="mt-2.5 text-lg sm:text-xl font-bold text-[#2C2621] group-hover:text-[#8A673D] transition-colors leading-snug cursor-pointer"
+            className="mt-2.5 font-serif text-lg sm:text-xl font-bold text-[#2C2621] group-hover:text-[#8A673D] transition-colors leading-snug cursor-pointer"
           >
-            {isMy ? recipe.titleMy : recipe.titleEn || recipe.titleNative || recipe.titleMy}
+            {displayTitle}
           </h3>
-          {(recipe.titleEn || recipe.titleNative) && (
-            <p className="text-xs text-[#2C2621]/55 font-medium mt-0.5">
-              {isMy ? recipe.titleEn : recipe.titleMy} {recipe.titleNative && `· ${recipe.titleNative}`}
-            </p>
+          {displaySubtitle && (
+            <p className="text-xs text-[#2C2621]/55 font-medium mt-0.5">{displaySubtitle}</p>
           )}
 
           {/* Calorie & Nutrition Line */}
           <div className="mt-3 pt-2.5 border-t border-[#2C2621]/8 flex items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-1.5 font-mono tabular-nums text-[#2C2621]">
               <span className="font-bold">{nutrition.caloriesPerServing} kcal</span>
-              <span className="text-[#2C2621]/50">/ {isMy ? '၁ ပွဲ' : 'serving'}</span>
+              <span className="text-[#2C2621]/50">/ {getLocaleLabel('perServing', language)}</span>
             </div>
             <span className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${calorieBadge.bgClass} ${calorieBadge.textClass} ${calorieBadge.borderClass}`}>
               {calorieBadge.label}
@@ -116,9 +131,9 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
             </div>
           )}
 
-          {recipe.tagline && (
-            <p className="text-xs text-[#2C2621]/70 mt-2.5 line-clamp-2 leading-relaxed">
-              {isMy ? recipe.tagline : recipe.taglineEn || recipe.tagline}
+          {displayTagline && (
+            <p className="text-xs text-[#2C2621]/70 mt-2.5 line-clamp-2 leading-[1.65]">
+              {displayTagline}
             </p>
           )}
         </div>
@@ -157,7 +172,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
             <p className="text-xs text-[#2C2621]/80 leading-relaxed">
               {recipe.ingredients
                 ?.slice(0, 5)
-                .map((ing) => (isMy ? ing.itemMy : ing.itemEn || ing.itemMy))
+                .map((ing) => getLocalizedIngredientName(ing, language))
                 .join(' · ')}
               {recipe.ingredients && recipe.ingredients.length > 5 && (
                 <span className="text-[#2C2621]/50 font-mono ml-1">
@@ -169,7 +184,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
 
           {recipe.missingOrOptionalIngredients && recipe.missingOrOptionalIngredients.length > 0 && (
             <p className="text-[11px] text-[#8A673D] leading-relaxed">
-              {isMy ? 'ထပ်ဆောင်းထည့်နိုင်သော ပစ္စည်း:' : 'Optional:'}{' '}
+              {getLocaleLabel('optionalAdditions', language)}:{' '}
               {(isMy
                 ? recipe.missingOrOptionalIngredients
                 : recipe.missingOrOptionalIngredientsEn || recipe.missingOrOptionalIngredients
@@ -177,9 +192,9 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
             </p>
           )}
 
-          {recipe.chefTips && (
+          {displayChefTips && (
             <p className="text-[11px] text-[#2C2621]/65 italic pt-1 border-t border-[#2C2621]/8 line-clamp-2">
-              {isMy ? recipe.chefTips : recipe.chefTipsEn || recipe.chefTips}
+              {displayChefTips}
             </p>
           )}
         </div>

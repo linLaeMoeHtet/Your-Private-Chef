@@ -6,24 +6,52 @@
 import React, { useState, useEffect } from 'react';
 import {
   Sparkles,
-  Utensils,
   BookOpen,
   AlertCircle,
   Camera,
   Bookmark,
-  Languages,
   ArrowRight,
   Salad,
+  UtensilsCrossed,
+  Home,
 } from 'lucide-react';
+import heroTableSpreadImg from './assets/images/hero_home_cooking_spread_1796833445858.jpg';
 import { Header } from './components/Header';
 import { ChefLogo } from './components/ChefLogo';
-import { IngredientInputSection } from './components/IngredientInputSection';
-import { RecipeCard } from './components/RecipeCard';
+import { CookTogetherPage } from './components/CookTogetherPage';
 import { RecipeDetailModal } from './components/RecipeDetailModal';
 import { CookingModeModal } from './components/CookingModeModal';
 import { BookmarksView } from './components/BookmarksView';
 import { RecipeTemplatesSection } from './components/RecipeTemplatesSection';
 import { LowCalorieSection } from './components/LowCalorieSection';
+import { StartCookingPage } from './components/StartCookingPage';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  User,
+} from 'firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  limit,
+  onSnapshot,
+  query,
+  setDoc,
+  where,
+} from 'firebase/firestore';
+import {
+  auth,
+  db,
+  ensureUserProfile,
+  fromSavedRecipeDoc,
+  googleProvider,
+  handleFirestoreError,
+  OperationType,
+  toSafeRecipeDocId,
+  toSavedRecipePayload,
+} from './firebase';
 import { Recipe, GenerationResult, SupportedLanguage } from './types';
 import { generateLocalFallbackRecipes } from './utils/recipeFallback';
 import { SUPPORTED_LANGUAGES, getUIText } from './utils/translations';
@@ -40,9 +68,10 @@ export default function App() {
 
   // Active generated results
   const [generationResult, setGenerationResult] = useState<GenerationResult | null>(null);
+  const [guidedGenerationResult, setGuidedGenerationResult] = useState<GenerationResult | null>(null);
+  const [isTranslating, setIsTranslating] = useState(false);
   const [activeFilterCategory] = useState<string>('all');
   const [onlyLowCalorieFilter, setOnlyLowCalorieFilter] = useState(false);
-  const [selectedModel, setSelectedModel] = useState<string>('gemini-3.1-flash-lite');
   const [triggerPhotoUploadCount, setTriggerPhotoUploadCount] = useState(0);
 
   // Modals & Active recipe
@@ -50,11 +79,22 @@ export default function App() {
   const [selectedRecipeForCooking, setSelectedRecipeForCooking] = useState<Recipe | null>(null);
   const [showBookmarksModal, setShowBookmarksModal] = useState(false);
 
-  // Navigation tab: 'generator' | 'low-calorie' | 'templates'
-  const [activeTab, setActiveTab] = useState<'generator' | 'low-calorie' | 'templates'>('generator');
+  // Navigation tab: 'home' | 'generator' | 'low-calorie' | 'templates' | 'start-cooking'
+  const [activeTab, setActiveTab] = useState<'home' | 'generator' | 'low-calorie' | 'templates' | 'start-cooking'>('home');
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
 
-  // Bookmarks (saved in localStorage)
-  const [bookmarkedRecipes, setBookmarkedRecipes] = useState<Recipe[]>(() => {
+  // Firebase Authentication state
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [isSigningIn, setIsSigningIn] = useState(false);
+  const [fatalError, setFatalError] = useState<Error | null>(null);
+
+  if (fatalError) {
+    throw fatalError;
+  }
+
+  // Bookmarks: local fallback for guests, Firestore cloud sync when signed in
+  const [localBookmarks, setLocalBookmarks] = useState<Recipe[]>(() => {
     try {
       const saved = localStorage.getItem('kitchen_chef_bookmarks');
       return saved ? JSON.parse(saved) : [];
@@ -62,17 +102,155 @@ export default function App() {
       return [];
     }
   });
+  const [cloudBookmarks, setCloudBookmarks] = useState<Recipe[]>([]);
+  const bookmarkedRecipes = user ? cloudBookmarks : localBookmarks;
 
   useEffect(() => {
     try {
-      localStorage.setItem('kitchen_chef_bookmarks', JSON.stringify(bookmarkedRecipes));
+      localStorage.setItem('kitchen_chef_bookmarks', JSON.stringify(localBookmarks));
     } catch (e) {
       console.warn('Failed to save bookmarks:', e);
     }
-  }, [bookmarkedRecipes]);
+  }, [localBookmarks]);
 
-  const toggleBookmark = (recipe: Recipe) => {
-    setBookmarkedRecipes((prev) => {
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setAuthReady(true);
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (!authReady || !user?.uid) {
+      setCloudBookmarks([]);
+      return;
+    }
+
+    const uid = user.uid;
+    void ensureUserProfile(user).catch((err) => {
+      setFatalError(err instanceof Error ? err : new Error(String(err)));
+    });
+
+    const savedPath = `users/${uid}/savedRecipes`;
+    const savedQuery = query(
+      collection(db, 'users', uid, 'savedRecipes'),
+      where('ownerId', '==', uid),
+      limit(100)
+    );
+
+    const unsubscribe = onSnapshot(
+      savedQuery,
+      (snapshot) => {
+        const docs = snapshot.docs
+          .map((docSnap) => {
+            const data = docSnap.data();
+            const createdMs =
+              data.createdAt && typeof data.createdAt.toMillis === 'function'
+                ? data.createdAt.toMillis()
+                : 0;
+            return { recipe: fromSavedRecipeDoc(data), createdMs };
+          })
+          .sort((a, b) => b.createdMs - a.createdMs)
+          .map((entry) => entry.recipe);
+        setCloudBookmarks(docs);
+      },
+      (error) => {
+        try {
+          handleFirestoreError(error, OperationType.LIST, savedPath);
+        } catch (wrappedErr) {
+          setFatalError(wrappedErr instanceof Error ? wrappedErr : new Error(String(wrappedErr)));
+        }
+      }
+    );
+
+    return unsubscribe;
+  }, [authReady, user]);
+
+  const handleSignIn = async () => {
+    setIsSigningIn(true);
+    setErrorMessage(null);
+    try {
+      const credential = await signInWithPopup(auth, googleProvider);
+      await ensureUserProfile(credential.user);
+
+      // Sync any local guest bookmarks into the signed-in user's collection
+      if (localBookmarks.length > 0) {
+        for (const recipe of localBookmarks.slice(0, 20)) {
+          const docId = toSafeRecipeDocId(recipe);
+          const docPath = `users/${credential.user.uid}/savedRecipes/${docId}`;
+          try {
+            await setDoc(
+              doc(db, 'users', credential.user.uid, 'savedRecipes', docId),
+              toSavedRecipePayload(recipe, docId, credential.user.uid)
+            );
+          } catch (err) {
+            handleFirestoreError(err, OperationType.CREATE, docPath);
+          }
+        }
+      }
+    } catch (err: unknown) {
+      const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: unknown }).code) : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return;
+      }
+      if (err instanceof Error && err.message.startsWith('{"error":')) {
+        setFatalError(err);
+        return;
+      }
+      setErrorMessage(
+        isMy
+          ? 'Google အကောင့်ဖြင့် ဝင်ရောက်ရာတွင် အဆင်မပြေဖြစ်သွားပါသည်။ ထပ်မံကြိုးစားကြည့်ပါ။'
+          : 'Could not complete Google sign-in. Please try again.'
+      );
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+      setCloudBookmarks([]);
+    } catch (err) {
+      console.warn('Sign out failed:', err);
+    }
+  };
+
+  const toggleBookmark = async (recipe: Recipe) => {
+    if (user) {
+      const matched = cloudBookmarks.find(
+        (r) => r.id === recipe.id || r.titleMy === recipe.titleMy
+      );
+      const docId = toSafeRecipeDocId(matched || recipe);
+      const docPath = `users/${user.uid}/savedRecipes/${docId}`;
+      const docRef = doc(db, 'users', user.uid, 'savedRecipes', docId);
+
+      try {
+        await ensureUserProfile(user);
+        if (matched) {
+          await deleteDoc(docRef);
+        } else {
+          await setDoc(docRef, toSavedRecipePayload(recipe, docId, user.uid));
+        }
+      } catch (err) {
+        try {
+          if (err instanceof Error && err.message.startsWith('{"error":')) {
+            throw err;
+          }
+          handleFirestoreError(
+            err,
+            matched ? OperationType.DELETE : OperationType.CREATE,
+            docPath
+          );
+        } catch (wrappedErr) {
+          setFatalError(wrappedErr instanceof Error ? wrappedErr : new Error(String(wrappedErr)));
+        }
+      }
+      return;
+    }
+
+    setLocalBookmarks((prev) => {
       const exists = prev.some((r) => r.id === recipe.id || r.titleMy === recipe.titleMy);
       if (exists) {
         return prev.filter((r) => r.id !== recipe.id && r.titleMy !== recipe.titleMy);
@@ -80,6 +258,29 @@ export default function App() {
         return [{ ...recipe, isBookmarked: true }, ...prev];
       }
     });
+  };
+
+  const handleRemoveBookmark = async (id: string) => {
+    if (user) {
+      const target = cloudBookmarks.find((r) => r.id === id) || { id, titleEn: id, titleMy: id };
+      const docId = toSafeRecipeDocId(target);
+      const docPath = `users/${user.uid}/savedRecipes/${docId}`;
+      try {
+        await ensureUserProfile(user);
+        await deleteDoc(doc(db, 'users', user.uid, 'savedRecipes', docId));
+      } catch (err) {
+        try {
+          if (err instanceof Error && err.message.startsWith('{"error":')) {
+            throw err;
+          }
+          handleFirestoreError(err, OperationType.DELETE, docPath);
+        } catch (wrappedErr) {
+          setFatalError(wrappedErr instanceof Error ? wrappedErr : new Error(String(wrappedErr)));
+        }
+      }
+      return;
+    }
+    setLocalBookmarks((prev) => prev.filter((r) => r.id !== id));
   };
 
   const isRecipeBookmarked = (recipe: Recipe) => {
@@ -97,54 +298,61 @@ export default function App() {
       cookingTimeMax: 'မည်သည့်အချိန်မဆို',
       servings: 2,
       dietary: '',
-      model: selectedModel,
+      model: 'gemini-3.1-flash-lite',
     });
-  };
-
-  const handleCycleLanguage = () => {
-    const currentIndex = SUPPORTED_LANGUAGES.findIndex((l) => l.code === language);
-    const nextIndex = (currentIndex + 1) % SUPPORTED_LANGUAGES.length;
-    setLanguage(SUPPORTED_LANGUAGES[nextIndex].code);
   };
 
   const handleResetSearch = () => {
     setGenerationResult(null);
     setErrorMessage(null);
-    setActiveTab('generator');
+    setActiveTab('home');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Generate recipe via Express backend calling Gemini
-  const handleGenerate = async (payload: {
-    ingredients: string[];
-    pantryStaples: string[];
-    imageBase64?: string;
-    cuisineType: string;
-    countryOrigin?: string;
-    cookingTimeMax: string;
-    servings: number;
-    dietary: string;
-    model?: string;
-  }) => {
+  const handleGenerate = async (
+    payload: {
+      ingredients: string[];
+      pantryStaples: string[];
+      imageBase64?: string;
+      cuisineType: string;
+      countryOrigin?: string;
+      cookingTimeMax: string;
+      servings: number;
+      dietary: string;
+      model?: string;
+      cookingPersona?: 'student' | 'homemaker';
+    },
+    targetMode: 'home' | 'guided' = 'home'
+  ) => {
     setIsLoading(true);
     setErrorMessage(null);
     setLoadingMessage(getUIText('loadingGenerating', language));
 
+    const anchorId = targetMode === 'guided' ? 'guided-ai-results-anchor' : 'recipes-result-anchor';
+    const applyResult = (resultData: GenerationResult) => {
+      if (targetMode === 'guided') {
+        setGuidedGenerationResult(resultData);
+      } else {
+        setGenerationResult(resultData);
+      }
+    };
+
     const statusInterval = setInterval(() => {
       setLoadingMessage((prev) => {
-        if (prev.includes('စစ်ဆေး')) {
+        if (prev.includes('စဉ်းစား')) {
           return isMy
-            ? 'အရသာအရှိဆုံး ဟင်းချက်နည်းများကို ပြင်ဆင်နေပါသည်...'
-            : 'Formulating step-by-step recipes...';
+            ? 'ချက်ရလွယ်ပြီး အရသာရှိမယ့် ဟင်းလျာတွေ ရွေးပေးနေပါတယ်...'
+            : 'Putting together step-by-step home recipes...';
         }
-        if (prev.includes('ပြင်ဆင်')) {
+        if (prev.includes('ရွေး')) {
           return isMy
-            ? 'စားဖိုမှူး၏ အထူးအကြံပြုချက်နှင့် ချက်ပြုတ်ချိန်များ တွက်ချက်နေပါသည်...'
-            : 'Adding chef secrets and timers...';
+            ? 'ချက်ချိန်နဲ့ အရသာလျှို့ဝှက်ချက်လေးတွေ ထည့်ပေးနေပါတယ်...'
+            : 'Adding cooking timers and helpful kitchen tips...';
         }
         return isMy
-          ? 'ဟင်းချက်နည်း အဆင့်ဆင့် ဖန်တီးနေပါသည်...'
-          : 'Finalizing recipe details...';
+          ? 'ချက်နည်းအဆင့်ဆင့် ပြင်ဆင်ပြီးပါတော့မယ်...'
+          : 'Almost ready for your kitchen...';
       });
     }, 2800);
 
@@ -170,6 +378,7 @@ export default function App() {
           countryOrigin: payload.countryOrigin || 'all',
           servings: payload.servings,
           language,
+          cookingPersona: payload.cookingPersona,
         });
       } else {
         data = await response.json();
@@ -183,13 +392,14 @@ export default function App() {
           countryOrigin: payload.countryOrigin || 'all',
           servings: payload.servings,
           language,
+          cookingPersona: payload.cookingPersona,
         });
       }
 
-      setGenerationResult(data);
+      applyResult(data);
 
       setTimeout(() => {
-        const resultsEl = document.getElementById('recipes-result-anchor');
+        const resultsEl = document.getElementById(anchorId);
         if (resultsEl) {
           resultsEl.scrollIntoView({ behavior: 'smooth' });
         }
@@ -204,10 +414,11 @@ export default function App() {
         countryOrigin: payload.countryOrigin || 'all',
         servings: payload.servings,
         language,
+        cookingPersona: payload.cookingPersona,
       });
-      setGenerationResult(fallbackData);
+      applyResult(fallbackData);
       setTimeout(() => {
-        const resultsEl = document.getElementById('recipes-result-anchor');
+        const resultsEl = document.getElementById(anchorId);
         if (resultsEl) {
           resultsEl.scrollIntoView({ behavior: 'smooth' });
         }
@@ -218,80 +429,108 @@ export default function App() {
     }
   };
 
-  const filteredRecipes = generationResult?.recipes.filter((r) => {
-    if (onlyLowCalorieFilter && !isRecipeLowCalorie(r)) return false;
-    if (activeFilterCategory === 'all') return true;
-    return r.category.includes(activeFilterCategory);
-  });
-
-  const getModelLabel = (model: string) => {
-    if (model.includes('gemini-flash-latest')) return 'Google Gemini Flash';
-    if (model.includes('gemini-3.1-flash-lite')) return 'Google Gemini 3.1 Flash Lite';
-    if (model.includes('gemini-3.8-flash')) return 'Google Gemini 3.8 Flash';
-    return 'Google Gemini';
+  const handleStartCookingNow = () => {
+    setErrorMessage(null);
+    setActiveTab('start-cooking');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const activeLangMeta = SUPPORTED_LANGUAGES.find((l) => l.code === language) || SUPPORTED_LANGUAGES[0];
+  const handleOpenYourChefPage = (triggerPhoto = false) => {
+    setErrorMessage(null);
+    setActiveTab('generator');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (triggerPhoto) {
+      setTimeout(() => {
+        setTriggerPhotoUploadCount((c) => c + 1);
+      }, 120);
+    }
+  };
+
+  // Auto-localize active generated results if user switches language after generation
+  const attemptedLocalizationRef = React.useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const needsLocalization = (res: GenerationResult | null) => {
+      if (!res?.recipes?.length) return false;
+      const attemptKey = `${language}:${res.recipes.map((r) => r.id).join(',')}`;
+      if (attemptedLocalizationRef.current.has(attemptKey)) return false;
+      const sample = res.recipes[0];
+      if (!sample?.steps?.length) return false;
+      const firstStep = sample.steps[0];
+      if (firstStep.translations?.[language]) return false;
+      if (res.generatedLanguage === language) return false;
+      if (language === 'my' && sample.titleMy && firstStep.title) return false;
+      if (language === 'en' && (firstStep.titleEn || firstStep.instructionEn)) return false;
+      return true;
+    };
+
+    const localizeResult = async (
+      res: GenerationResult,
+      setter: React.Dispatch<React.SetStateAction<GenerationResult | null>>
+    ) => {
+      const attemptKey = `${language}:${res.recipes.map((r) => r.id).join(',')}`;
+      attemptedLocalizationRef.current.add(attemptKey);
+      setIsTranslating(true);
+      try {
+        const resp = await fetch('/api/recipe/localize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            recipes: res.recipes,
+            kitchenSummary: res.kitchenSummary || '',
+            targetLanguage: language,
+          }),
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data?.localized && data?.recipes?.length) {
+            setter((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    kitchenSummary: data.kitchenSummary || prev.kitchenSummary,
+                    recipes: data.recipes,
+                  }
+                : prev
+            );
+          }
+        }
+      } catch (err) {
+        console.warn('Auto-localization skipped:', err);
+      } finally {
+        setIsTranslating(false);
+      }
+    };
+
+    if (generationResult && needsLocalization(generationResult)) {
+      void localizeResult(generationResult, setGenerationResult);
+    }
+    if (guidedGenerationResult && needsLocalization(guidedGenerationResult)) {
+      void localizeResult(guidedGenerationResult, setGuidedGenerationResult);
+    }
+  }, [language, generationResult, guidedGenerationResult]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FFFFF0] text-[#2C2621] selection:bg-[#C19A6B]/30 selection:text-[#2C2621] font-sans">
-      {/* Top Navigation */}
+      {/* Top Navigation: Logo + 3 Sections (Your Chef, Healthy Picks, Classic 10) + Saved/Language + Sign in */}
       <Header
         language={language}
         onChangeLanguage={setLanguage}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
         bookmarkCount={bookmarkedRecipes.length}
         onOpenBookmarks={() => setShowBookmarksModal(true)}
         onNewSearch={handleResetSearch}
-        activeModelLabel={getModelLabel(selectedModel)}
+        user={user}
+        authReady={authReady}
+        isSigningIn={isSigningIn}
+        onSignIn={handleSignIn}
+        onSignOut={handleSignOut}
       />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-10 pb-24 sm:pb-14">
-        {/* Clean Editorial Navigation Tabs */}
-        <div className="flex items-center justify-center mb-6 sm:mb-8">
-          <div className="bg-white/60 p-1 rounded-lg border border-[#2C2621]/12 flex items-center gap-1 max-w-lg w-full">
-            <button
-              type="button"
-              onClick={() => setActiveTab('generator')}
-              className={`flex-1 py-2 px-3 rounded-md text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer min-h-[40px] ${
-                activeTab === 'generator'
-                  ? 'bg-[#2C2621] text-[#FFFFF0]'
-                  : 'text-[#2C2621]/65 hover:text-[#2C2621] hover:bg-[#2C2621]/5'
-              }`}
-            >
-              <Sparkles className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'generator' ? 'text-[#C19A6B]' : ''}`} />
-              <span className="truncate">{isMy ? 'AI စားဖိုမှူး' : 'AI Chef'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('low-calorie')}
-              className={`flex-1 py-2 px-3 rounded-md text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer min-h-[40px] ${
-                activeTab === 'low-calorie'
-                  ? 'bg-[#3F624D] text-[#FFFFF0]'
-                  : 'text-[#2C2621]/65 hover:text-[#3F624D] hover:bg-[#3F624D]/8'
-              }`}
-            >
-              <Salad className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{isMy ? 'Calorie နည်း' : 'Healthy Picks'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('templates')}
-              className={`flex-1 py-2 px-3 rounded-md text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer min-h-[40px] ${
-                activeTab === 'templates'
-                  ? 'bg-[#2C2621] text-[#FFFFF0]'
-                  : 'text-[#2C2621]/65 hover:text-[#2C2621] hover:bg-[#2C2621]/5'
-              }`}
-            >
-              <BookOpen className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'templates' ? 'text-[#C19A6B]' : ''}`} />
-              <span className="truncate">{isMy ? 'Templates (၁၀)' : 'Classics (10)'}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* 1. Low-Calorie Section Tab View */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-10 pb-24 sm:pb-14">
+        {/* 1. Healthy Picks Section Tab View */}
         {activeTab === 'low-calorie' && (
           <div className="animate-in fade-in duration-200">
             <LowCalorieSection
@@ -306,7 +545,7 @@ export default function App() {
           </div>
         )}
 
-        {/* 2. Templates Tab View */}
+        {/* 2. Classic 10 Tab View */}
         {activeTab === 'templates' && (
           <div className="animate-in fade-in duration-200">
             <RecipeTemplatesSection
@@ -320,314 +559,258 @@ export default function App() {
           </div>
         )}
 
-        {/* 3. AI Generator Tab View */}
+        {/* 3. Guided Start Cooking Page View */}
+        {activeTab === 'start-cooking' && (
+          <StartCookingPage
+            language={language}
+            onBackHome={() => {
+              setActiveTab('home');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onSelectRecipe={(r) => setSelectedRecipeForDetail(r)}
+            onStartCooking={(r) => setSelectedRecipeForCooking(r)}
+            onToggleBookmark={(r) => toggleBookmark(r)}
+            isBookmarked={(r) => isRecipeBookmarked(r)}
+            onGenerateAI={(payload) => handleGenerate(payload, 'guided')}
+            aiResult={guidedGenerationResult}
+            isLoadingAI={isLoading}
+            loadingMessageAI={loadingMessage}
+            errorAI={errorMessage}
+            onDismissErrorAI={() => setErrorMessage(null)}
+            isTranslatingAI={isTranslating}
+          />
+        )}
+
+        {/* 4. Dedicated "Let's Cook Something Together!" (Your Chef) Page */}
         {activeTab === 'generator' && (
-          <div className="space-y-8 animate-in fade-in duration-200">
-            {/* Variation 4 Editorial Hero */}
-            {!generationResult && (
-              <div className="py-4 sm:py-8 text-center max-w-2xl mx-auto space-y-3">
-                <span className="ivory-label block">Your Private Chef</span>
-                <h1 className="text-3xl sm:text-5xl font-bold text-[#2C2621] leading-tight text-balance">
-                  {isMy ? 'သင့်နေ့စဉ် ဟင်းချက်ပြုတ်မှုကို အဆင့်မြှင့်တင်လိုက်ပါ' : 'Elevate your daily cooking.'}
+          <CookTogetherPage
+            language={language}
+            onBackHome={() => {
+              setActiveTab('home');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onGenerate={(payload) => handleGenerate(payload, 'home')}
+            isLoading={isLoading}
+            loadingMessage={loadingMessage}
+            errorMessage={errorMessage}
+            onDismissError={() => setErrorMessage(null)}
+            triggerPhotoUploadCount={triggerPhotoUploadCount}
+            generationResult={generationResult}
+            onlyLowCalorieFilter={onlyLowCalorieFilter}
+            onToggleLowCalorieFilter={setOnlyLowCalorieFilter}
+            onSelectRecipe={(r) => setSelectedRecipeForDetail(r)}
+            onStartCooking={(r) => setSelectedRecipeForCooking(r)}
+            onToggleBookmark={(r) => toggleBookmark(r)}
+            isBookmarked={(r) => isRecipeBookmarked(r)}
+            onOpenHealthyPicks={() => {
+              setActiveTab('low-calorie');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onLoadTemplateIntoGenerator={handleLoadTemplateIntoGenerator}
+            isTranslating={isTranslating}
+          />
+        )}
+
+        {/* 5. Home Page View */}
+        {activeTab === 'home' && (
+          <div className="space-y-12 animate-in fade-in duration-200">
+            {/* Editorial 2-Column Hero */}
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center py-2 sm:py-6">
+              {/* Left Column: Headline, Mission Sub-header, Start Cooking Now CTA */}
+              <div className="lg:col-span-6 space-y-5 text-left">
+                <h1 className="font-serif font-bold text-[#2C2621] text-3xl sm:text-4xl lg:text-[2.75rem] leading-[1.15] text-balance">
+                  A little taste of home, wherever life takes you.
                 </h1>
-                <p className="text-sm sm:text-base text-[#2C2621]/65 leading-relaxed max-w-xl mx-auto">
-                  {isMy
-                    ? 'မီးဖိုချောင်ရှိ ပစ္စည်းများမှသည် စားဖိုမှူးလက်ရာ အစားအစာတစ်ပွဲဆီသို့ AI ဖြင့် ဖန်တီးပေးပါသည်။'
-                    : 'From your pantry to a gourmet plate, powered by AI.'}
-                </p>
-              </div>
-            )}
 
-            {/* [01] Ingredients Input Card */}
-            <IngredientInputSection
-              language={language}
-              onGenerate={handleGenerate}
-              isLoading={isLoading}
-              loadingMessage={loadingMessage}
-              selectedModel={selectedModel}
-              onSelectModel={setSelectedModel}
-              triggerPhotoUploadCount={triggerPhotoUploadCount}
-            />
-
-            {/* Error Alert */}
-            {errorMessage && (
-              <div className="p-4 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-xs sm:text-sm flex items-start justify-between gap-3">
-                <div className="flex items-start gap-2.5">
-                  <AlertCircle className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" />
-                  <div>
-                    <strong className="font-bold block">
-                      {isMy ? 'အသိပေးချက်' : 'Notice'}
-                    </strong>
-                    <p className="mt-0.5 leading-relaxed">{errorMessage}</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setErrorMessage(null)}
-                  className="text-rose-800 hover:text-rose-950 text-xs font-semibold underline shrink-0 cursor-pointer min-h-[36px] flex items-center"
-                >
-                  {isMy ? 'ပိတ်မည်' : 'Dismiss'}
-                </button>
-              </div>
-            )}
-
-            {/* Generated Recipes Section */}
-            {generationResult && generationResult.recipes && (
-              <section id="recipes-result-anchor" className="space-y-6 pt-2 animate-in fade-in duration-300">
-                {/* Kitchen Summary & Private Chef Advice */}
-                <div className="ivory-card rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                  <div className="flex items-start gap-3.5 min-w-0">
-                    <ChefLogo size="lg" variant="minimal-dark" />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 mb-1 ivory-label">
-                        <span>Your Private Chef</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{generationResult.recipes.length} {isMy ? 'မျိုး' : 'dishes'}</span>
-                      </div>
-                      <h2 className="text-lg sm:text-xl font-bold text-[#2C2621] leading-snug">
-                        {isMy
-                          ? 'သင့်မီးဖိုချောင်အတွက် အကောင်းဆုံး ဟင်းလျာများ'
-                          : 'Recommended Dishes for Your Kitchen'}
-                      </h2>
-                      {generationResult.kitchenSummary && (
-                        <p className="text-xs sm:text-sm text-[#2C2621]/70 mt-1 max-w-2xl leading-relaxed">
-                          {generationResult.kitchenSummary}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {generationResult.detectedIngredients && generationResult.detectedIngredients.length > 0 && (
-                    <div className="bg-[#FFFFF0] p-3.5 rounded-lg border border-[#2C2621]/12 sm:max-w-xs w-full shrink-0">
-                      <span className="ivory-label block mb-1.5">
-                        {isMy ? 'တွေ့ရှိသော ပစ္စည်းများ' : 'Identified Ingredients'}
-                      </span>
-                      <p className="text-xs text-[#2C2621]/85 font-medium leading-relaxed">
-                        {generationResult.detectedIngredients
-                          .map((ing) => (isMy ? ing.nameMy : ing.nameEn))
-                          .join(' · ')}
-                      </p>
-                    </div>
+                <div className="space-y-2.5 max-w-xl">
+                  <p className="text-sm sm:text-base text-[#2C2621]/75 leading-relaxed">
+                    Our mission is to bring the warmth of home to those living far from family, one comforting meal at a time. Because no one should feel alone in their kitchen.
+                  </p>
+                  {isMy && (
+                    <p className="text-xs sm:text-sm text-[#2C2621]/60 leading-relaxed">
+                      အိမ်နဲ့ဝေးနေချိန်တိုင်း မိသားစုလက်ရာ နွေးထွေးမှုလေးကို ကိုယ့်မီးဖိုချောင်ထဲမှာပဲ ပြန်ခံစားရစေချင်ပါတယ်။
+                    </p>
                   )}
                 </div>
 
-                {/* Prominent Food Incompatibility Warnings */}
-                {generationResult.foodConflictWarnings && generationResult.foodConflictWarnings.length > 0 && (
-                  <div className="p-5 rounded-xl bg-rose-50 border border-rose-300 text-rose-950 space-y-3">
-                    <div className="flex items-center gap-2 text-rose-900 font-bold text-sm sm:text-base">
-                      <AlertCircle className="w-5 h-5 text-rose-700 shrink-0" />
-                      <span>{getUIText('foodConflictAlertTitle', language)}</span>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {generationResult.foodConflictWarnings.map((alert, idx) => (
-                        <div key={idx} className="bg-white p-3.5 rounded-lg border border-rose-200 text-xs space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-rose-900">{alert.title}</span>
-                            <span className="font-mono text-[10px] font-semibold uppercase text-rose-700 shrink-0">
-                              {alert.severity} Hazard
-                            </span>
-                          </div>
-                          <p className="text-[#2C2621]/75 text-xs leading-relaxed">{alert.description}</p>
-                          <div className="pt-1 text-[10px] text-rose-800 font-semibold">
-                            {isMy ? 'မတည့်သောပစ္စည်းများ:' : 'Clashing:'} {alert.ingredientsInvolved.join(' · ')}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                <div className="pt-1 space-y-4">
+                  <button
+                    type="button"
+                    onClick={handleStartCookingNow}
+                    className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full bg-[#E5A33B] hover:bg-[#d6932b] active:scale-[0.99] text-[#2C2621] font-bold text-sm sm:text-base shadow-sm transition-all cursor-pointer min-h-[48px]"
+                  >
+                    <span>Start Cooking Now</span>
+                    <ArrowRight className="w-4 h-4 shrink-0" />
+                  </button>
 
-                {/* Filter Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1 pb-3 border-b border-[#2C2621]/12">
-                  <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+                  {/* Clean Typographic Section Quick-Links */}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#2C2621]/65 pt-1">
                     <button
                       type="button"
-                      onClick={() => setOnlyLowCalorieFilter(false)}
-                      className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-                        !onlyLowCalorieFilter
-                          ? 'bg-[#2C2621] text-[#FFFFF0]'
-                          : 'bg-white/60 text-[#2C2621]/75 border border-[#2C2621]/15 hover:border-[#2C2621]/30'
-                      }`}
+                      onClick={() => handleOpenYourChefPage(false)}
+                      className="font-semibold text-[#2C2621] hover:underline underline-offset-4 cursor-pointer"
                     >
-                      <Utensils className="w-3.5 h-3.5" />
-                      <span>{isMy ? 'ဟင်းလျာအားလုံး' : 'All Dishes'}</span>
-                      <span className="font-mono text-[11px] opacity-75">
-                        ({generationResult.recipes.length})
-                      </span>
+                      Your Chef
                     </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setOnlyLowCalorieFilter(true)}
-                      className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-                        onlyLowCalorieFilter
-                          ? 'bg-[#3F624D] text-[#FFFFF0]'
-                          : 'bg-[#3F624D]/10 text-[#3F624D] border border-[#3F624D]/25 hover:bg-[#3F624D]/15'
-                      }`}
-                    >
-                      <Salad className="w-3.5 h-3.5" />
-                      <span>{isMy ? 'ကယ်လိုရီနည်း သီးသန့်' : 'Low-Calorie Only'}</span>
-                      <span className="font-mono text-[11px]">
-                        ({generationResult.recipes.filter(isRecipeLowCalorie).length})
-                      </span>
-                    </button>
-                  </div>
-
-                  <span className="text-xs text-[#2C2621]/55">
-                    {isMy ? 'ဟင်းလျာ ၁ ပွဲစီ၏ Calorie တိကျစွာ တွက်ချက်ထားသည်' : 'Precise calculated calories per serving'}
-                  </span>
-                </div>
-
-                {/* Recipe Cards Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {filteredRecipes?.map((recipe) => (
-                    <RecipeCard
-                      key={recipe.id}
-                      recipe={recipe}
-                      language={language}
-                      onSelectRecipe={(r) => setSelectedRecipeForDetail(r)}
-                      onStartCooking={(r) => setSelectedRecipeForCooking(r)}
-                      onToggleBookmark={(r) => toggleBookmark(r)}
-                      isBookmarked={isRecipeBookmarked(recipe)}
-                    />
-                  ))}
-                </div>
-
-                {/* Dedicated Low-Calorie Separate Section */}
-                <div className="mt-10 pt-8 border-t border-[#2C2621]/15">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-                    <div>
-                      <span className="ivory-label text-[#3F624D] block mb-1">
-                        {isMy ? 'သီးသန့် အထူးကဏ္ဍ · < 350 kcal' : 'Dedicated Section · < 350 kcal'}
-                      </span>
-                      <h3 className="text-xl sm:text-2xl font-bold text-[#2C2621]">
-                        {isMy ? 'ကယ်လိုရီနည်းသော ဟင်းချက်နည်းများ' : 'Low-Calorie Healthy Recipes'}
-                      </h3>
-                    </div>
-
+                    <span aria-hidden="true">·</span>
                     <button
                       type="button"
                       onClick={() => {
                         setActiveTab('low-calorie');
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
-                      className="self-start sm:self-auto text-xs font-semibold text-[#3F624D] bg-[#3F624D]/10 hover:bg-[#3F624D]/18 px-4 py-2 rounded-md border border-[#3F624D]/25 flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="hover:text-[#3F624D] hover:underline underline-offset-4 cursor-pointer"
                     >
-                      <span>{isMy ? 'ကယ်လိုရီနည်း အားလုံးကြည့်မည်' : 'Explore All Low-Calorie'}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      Healthy Picks
+                    </button>
+                    <span aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('templates');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="hover:text-[#8A673D] hover:underline underline-offset-4 cursor-pointer"
+                    >
+                      Classic 10
                     </button>
                   </div>
-
-                  <LowCalorieSection
-                    language={language}
-                    onSelectRecipe={(r) => setSelectedRecipeForDetail(r)}
-                    onStartCooking={(r) => setSelectedRecipeForCooking(r)}
-                    onToggleBookmark={(r) => toggleBookmark(r)}
-                    isBookmarked={(r) => isRecipeBookmarked(r)}
-                    onLoadIntoGenerator={handleLoadTemplateIntoGenerator}
-                    customRecipes={generationResult.recipes.filter(isRecipeLowCalorie)}
-                  />
                 </div>
-              </section>
-            )}
+              </div>
 
-            {/* Variation 4 Two-Column Architectural Feature Grid (when no results yet) */}
-            {!generationResult && (
-              <div className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {/* Card 1: Smart Snap */}
-                  <button
-                    type="button"
-                    onClick={() => setTriggerPhotoUploadCount((c) => c + 1)}
-                    className="ivory-card rounded-xl p-7 text-left hover:border-[#2C2621]/30 transition-all cursor-pointer group flex flex-col justify-between gap-4"
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <span className="ivory-label">[02] Vision AI</span>
-                        <Camera className="w-4 h-4 text-[#C19A6B]" />
-                      </div>
-                      <h3 className="text-xl font-bold text-[#2C2621] group-hover:text-[#8A673D] transition-colors">
-                        {isMy ? 'Smart Snap · ဓာတ်ပုံဖြင့် ရှာဖွေပါ' : 'Smart Snap'}
-                      </h3>
-                      <p className="text-xs sm:text-sm text-[#2C2621]/65 leading-relaxed">
-                        {isMy
-                          ? 'ရေခဲသေတ္တာ သို့မဟုတ် မီးဖိုချောင်ရှိ ဟင်းချက်စရာ ပစ္စည်းများကို ဓာတ်ပုံရိုက်တင်ပေးရုံဖြင့် AI က အလိုအလျောက် စကင်န်ဖတ်ပေးပါမည်။'
-                          : 'Upload a photo of your fridge, and let our vision AI detect what you have.'}
-                      </p>
+              {/* Right Column: Warm Family Home-Cooking Spread Photo */}
+              <div className="lg:col-span-6">
+                <div className="relative rounded-xl overflow-hidden border border-[#2C2621]/12 bg-[#2C2621]/5 aspect-[4/3] shadow-sm">
+                  {!heroImgFailed ? (
+                    <img
+                      src={heroTableSpreadImg}
+                      alt="Warm family home-cooked meal spread shared around a dining table"
+                      referrerPolicy="no-referrer"
+                      onError={() => setHeroImgFailed(true)}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center bg-gradient-to-br from-[#F7F1E1] to-[#EFE5CF] text-[#2C2621]/70">
+                      <UtensilsCrossed className="w-10 h-10 text-[#C19A6B] mb-3" />
+                      <p className="font-serif font-bold text-lg text-[#2C2621]">Your Private Chef</p>
+                      <p className="text-xs mt-1">Warm home-cooked meals, wherever you are.</p>
                     </div>
-                    <span className="text-xs font-semibold text-[#2C2621] flex items-center gap-1.5">
-                      <span>{isMy ? 'ဓာတ်ပုံတင်မည်' : 'Upload Kitchen Photo'}</span>
-                      <ArrowRight className="w-3.5 h-3.5 text-[#C19A6B] group-hover:translate-x-1 transition-transform" />
-                    </span>
-                  </button>
+                  )}
+                </div>
+              </div>
+            </section>
 
-                  {/* Card 2: Healthy Picks */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab('low-calorie');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="ivory-card rounded-xl p-7 text-left hover:border-[#3F624D]/45 transition-all cursor-pointer group flex flex-col justify-between gap-4"
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <span className="ivory-label text-[#3F624D]">[03] Under 350 kcal</span>
-                        <Salad className="w-4 h-4 text-[#3F624D]" />
-                      </div>
-                      <h3 className="text-xl font-bold text-[#2C2621] group-hover:text-[#3F624D] transition-colors">
-                        {isMy ? 'Healthy Picks · ကယ်လိုရီနည်း ဟင်းလျာများ' : 'Healthy Picks'}
-                      </h3>
-                      <p className="text-xs sm:text-sm text-[#2C2621]/65 leading-relaxed">
-                        {isMy
-                          ? 'ကယ်လိုရီနည်းသော မြန်မာ့ရိုးရာ ချဉ်ရည်၊ အသုပ်နှင့် ငါးပေါင်း ကျန်းမာရေး ဟင်းချက်နည်းများကို သီးသန့်ရွေးချယ် ကြည့်ရှုနိုင်ပါသည်။'
-                          : 'Curated calorie-conscious recipes tailored to your available items.'}
-                      </p>
+            {/* Three Dedicated Section Cards */}
+            <section className="space-y-6 pt-2">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Section 1: Your Chef -> Dedicated "Let's Cook Something Together!" Page */}
+                <div className="ivory-card rounded-xl p-7 flex flex-col justify-between gap-5">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="ivory-label text-[#8A673D]">01 · Your Chef</span>
+                      <Sparkles className="w-4 h-4 text-[#E5A33B]" />
                     </div>
-                    <span className="text-xs font-semibold text-[#3F624D] flex items-center gap-1.5">
-                      <span>{isMy ? 'ကယ်လိုရီနည်း ကြည့်မည်' : 'Browse Healthy Picks'}</span>
-                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                    </span>
-                  </button>
+                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#2C2621]">
+                      Let’s Cook Something Together!
+                    </h2>
+                    <p className="text-xs sm:text-sm text-[#2C2621]/65 leading-relaxed">
+                      {isMy
+                        ? 'ကိုယ့်အိမ်မှာ ရှိတဲ့ ဟင်းချက်ပစ္စည်းလေးတွေကို ရွေးထည့်ပြီး ချက်လို့ရမယ့် ဟင်းလျာတွေ ချက်ချင်းရှာဖွေနိုင်မယ့် သီးသန့်စာမျက်နှာပါ။'
+                        : 'Open our dedicated kitchen builder to pick what you have at home and get instant recipes.'}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenYourChefPage(false)}
+                      className="px-4 py-2.5 rounded-lg bg-[#2C2621] hover:bg-[#3f3730] text-[#FFFFF0] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <span>{isMy ? 'Your Chef စာမျက်နှာဖွင့်မယ်' : 'Open Your Chef'}</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[#E5A33B]" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenYourChefPage(true)}
+                      className="px-3.5 py-2.5 rounded-lg border border-[#2C2621]/20 bg-white/75 hover:bg-white text-xs font-semibold text-[#2C2621] flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Camera className="w-3.5 h-3.5 text-[#C19A6B]" />
+                      <span>{isMy ? 'ဓာတ်ပုံတင်မယ်' : 'Smart Snap'}</span>
+                    </button>
+                  </div>
                 </div>
 
-                {/* Secondary Quiet Editorial Strip for 10 Curated Classics */}
+                {/* Section 2: Healthy Picks */}
                 <button
                   type="button"
                   onClick={() => {
-                    setActiveTab('templates');
+                    setActiveTab('low-calorie');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="w-full ivory-card rounded-xl px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:border-[#C19A6B] transition-all cursor-pointer group text-left"
+                  className="ivory-card rounded-xl p-7 text-left hover:border-[#3F624D]/45 transition-all cursor-pointer group flex flex-col justify-between gap-5"
                 >
-                  <div className="space-y-1">
-                    <span className="ivory-label">[04] Curated Classics · 10 Recipes</span>
-                    <h3 className="text-base sm:text-lg font-bold text-[#2C2621]">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="ivory-label text-[#3F624D]">02 · Healthy Picks · Under 350 kcal</span>
+                      <Salad className="w-4 h-4 text-[#3F624D]" />
+                    </div>
+                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#2C2621] group-hover:text-[#3F624D] transition-colors">
+                      {isMy ? 'Healthy Picks · ကယ်လိုရီနည်း ကျန်းမာရေးဟင်းများ' : 'Healthy Picks'}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-[#2C2621]/65 leading-relaxed">
                       {isMy
-                        ? 'မာလာရှမ်းကောနှင့် နိုင်ငံတကာ နာမည်ကြီး ဟင်းချက်နည်း ၁၀ မျိုး'
-                        : '10 Ready-to-Cook Classics (Myanmar, Thai, Mala & International)'}
-                    </h3>
+                        ? 'ကယ်လိုရီနည်းပြီး ကျန်းမာရေးနဲ့ ညီညွတ်တဲ့ ချဉ်ရည်ဟင်း၊ အသုပ်နဲ့ ငါးပေါင်း ဟင်းလျာလေးတွေကို စုစည်းပေးထားပါတယ်။'
+                        : 'Low-calorie, healthy recipes under 350 kcal recommended for balanced meals.'}
+                    </p>
                   </div>
-                  <span className="text-xs font-semibold px-4 py-2 rounded-md bg-[#2C2621] text-[#FFFFF0] flex items-center gap-1.5 shrink-0">
-                    <span>{isMy ? 'ချက်နည်း ၁၀ မျိုး ကြည့်မည်' : 'View Classics'}</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#C19A6B] group-hover:translate-x-1 transition-transform" />
+                  <span className="text-xs font-semibold text-[#3F624D] flex items-center gap-1.5">
+                    <span>{isMy ? 'Healthy Picks ကြည့်မယ်' : 'Browse Healthy Picks'}</span>
+                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                   </span>
                 </button>
               </div>
-            )}
+
+              {/* Section 3: Classic 10 */}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('templates');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="w-full ivory-card rounded-xl px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:border-[#C19A6B] transition-all cursor-pointer group text-left"
+              >
+                <div className="space-y-1">
+                  <span className="ivory-label">03 · Classic 10 · Minimal Ingredients & Easy</span>
+                  <h2 className="font-serif text-lg sm:text-xl font-bold text-[#2C2621]">
+                    {isMy
+                      ? 'Classic 10 · ပစ္စည်းနည်းနည်းနဲ့ လွယ်ကူအရသာရှိတဲ့ ဟင်း ၁၀ မျိုး'
+                      : 'Classic 10 · Easy & Delicious Minimal-Ingredient Dishes'}
+                  </h2>
+                  <p className="text-xs text-[#2C2621]/65">
+                    {isMy
+                      ? 'ပါဝင်ပစ္စည်း နည်းနည်းနဲ့ အိမ်မှာ လွယ်လွယ်ကူကူ ချက်စားနိုင်ပြီး အရသာရှိတဲ့ ဟင်းလျာ ၁၀ မျိုး'
+                      : '10 comforting home favorites made with simple pantry ingredients.'}
+                  </p>
+                </div>
+                <span className="text-xs font-semibold px-4 py-2 rounded-md bg-[#2C2621] text-[#FFFFF0] flex items-center gap-1.5 shrink-0">
+                  <span>{isMy ? 'Classic 10 ကြည့်မယ်' : 'Explore Classic 10'}</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#C19A6B] group-hover:translate-x-1 transition-transform" />
+                </span>
+              </button>
+            </section>
           </div>
         )}
       </main>
 
       {/* Footer — Purely "Your Private Chef" */}
       <footer className="mt-8 border-t border-[#2C2621]/10 bg-[#FFFFF0] py-7 text-center text-xs text-[#2C2621]/55">
-        <div className="max-w-5xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 font-serif font-bold text-sm text-[#2C2621]">
             <ChefLogo size="sm" variant="minimal-dark" />
             <span>Your Private Chef</span>
           </div>
           <p className="text-[#2C2621]/55">
             {isMy
-              ? '© Your Private Chef — သင့်မီးဖိုချောင်မှ အကောင်းဆုံး ဟင်းလျာများဆီသို့'
+              ? '© Your Private Chef — အိမ်လက်ရာ နွေးထွေးမှုကို ကိုယ့်မီးဖိုချောင်ဆီသို့'
               : '© Your Private Chef. All rights reserved.'}
           </p>
         </div>
@@ -635,6 +818,20 @@ export default function App() {
 
       {/* Mobile Bottom Navigation Bar */}
       <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FFFFF0]/95 backdrop-blur-md border-t border-[#2C2621]/12 px-1 py-1.5 flex items-center justify-around shadow-lg pb-safe">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('home');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className={`flex flex-col items-center justify-center p-1 rounded-lg text-[10px] font-semibold transition-colors min-h-[44px] min-w-[52px] cursor-pointer ${
+            activeTab === 'home' ? 'text-[#2C2621] bg-[#C19A6B]/20' : 'text-[#2C2621]/55'
+          }`}
+        >
+          <Home className="w-4 h-4 shrink-0" />
+          <span className="mt-0.5">Home</span>
+        </button>
+
         <button
           type="button"
           onClick={() => {
@@ -646,7 +843,7 @@ export default function App() {
           }`}
         >
           <Sparkles className="w-4 h-4 shrink-0" />
-          <span className="mt-0.5">{isMy ? 'AI စားဖိုမှူး' : 'AI Chef'}</span>
+          <span className="mt-0.5">Your Chef</span>
         </button>
 
         <button
@@ -660,7 +857,7 @@ export default function App() {
           }`}
         >
           <Salad className="w-4 h-4 shrink-0" />
-          <span className="mt-0.5">{isMy ? 'Calorie နည်း' : 'Healthy'}</span>
+          <span className="mt-0.5">Healthy</span>
         </button>
 
         <button
@@ -674,7 +871,7 @@ export default function App() {
           }`}
         >
           <BookOpen className="w-4 h-4 shrink-0" />
-          <span className="mt-0.5">{isMy ? 'ချက်နည်း ၁၀' : 'Classics'}</span>
+          <span className="mt-0.5">Classic 10</span>
         </button>
 
         <button
@@ -690,20 +887,7 @@ export default function App() {
               </span>
             )}
           </div>
-          <span className="mt-0.5">{isMy ? 'မှတ်ထားသော' : 'Saved'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={handleCycleLanguage}
-          className="flex flex-col items-center justify-center p-1.5 rounded-lg text-[11px] font-semibold text-[#2C2621]/65 hover:text-[#2C2621] transition-colors min-h-[44px] min-w-[60px] cursor-pointer"
-          title="Switch Language"
-        >
-          <Languages className="w-4 h-4 shrink-0 text-[#C19A6B]" />
-          <span className="mt-0.5 flex items-center gap-0.5">
-            <span>{activeLangMeta.flag}</span>
-            <span>{activeLangMeta.code.toUpperCase()}</span>
-          </span>
+          <span className="mt-0.5">{isMy ? 'သိမ်းထား' : 'Saved'}</span>
         </button>
       </div>
 
@@ -744,7 +928,7 @@ export default function App() {
             setSelectedRecipeForCooking(r);
           }}
           onRemoveBookmark={(id) => {
-            setBookmarkedRecipes((prev) => prev.filter((r) => r.id !== id));
+            void handleRemoveBookmark(id);
           }}
         />
       )}

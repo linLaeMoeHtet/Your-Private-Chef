@@ -56,12 +56,14 @@ export const RecipeTemplatesSection: React.FC<RecipeTemplatesSectionProps> = ({
             {getUIText('tabTemplates', language)}
           </span>
           <h2 className="text-2xl sm:text-3xl font-bold text-[#2C2621]">
-            {isMy ? 'နိုင်ငံတကာနှင့် မြန်မာ့ရိုးရာ နာမည်ကြီး ဟင်းချက်နည်းများ' : 'World & Myanmar Culinary Classics'}
+            {isMy
+              ? 'Classic 10 · ပစ္စည်းနည်းနည်းနဲ့ လွယ်ကူအရသာရှိတဲ့ ဟင်း ၁၀ မျိုး'
+              : 'Classic 10 · Easy, Delicious Minimal-Ingredient Dishes'}
           </h2>
           <p className="text-xs sm:text-sm text-[#2C2621]/65 mt-1.5 max-w-2xl leading-relaxed">
             {isMy
-              ? 'မြန်မာ၊ ထိုင်း၊ တရုတ်၊ ကမ္ဘောဒီးယား၊ လာအို၊ စပိန် စသည့် နိုင်ငံအသီးသီးမှ အဆင့်ဆင့်ချက်ပြုတ်နည်းများနှင့် ချိန်စက်များ အသင့်ပါဝင်သော ရိုးရာဟင်းများ'
-              : 'Curated classics from Myanmar, Thailand, China, Cambodia, Laos, and Spain with step-by-step timers.'}
+              ? 'ပစ္စည်းအများကြီး မလိုဘဲ အိမ်မှာ လွယ်လွယ်ကူကူ ချက်စားနိုင်တဲ့ အရသာရှိ အိမ်ချက်ဟင်း ၁၀ မျိုးကို စုစည်းပေးထားပါတယ်။'
+              : '10 comforting, easy-to-cook home dishes made with minimal ingredients and big flavor.'}
           </p>
         </div>
 
@@ -69,7 +71,7 @@ export const RecipeTemplatesSection: React.FC<RecipeTemplatesSectionProps> = ({
         <div className="space-y-2">
           <span className="text-xs font-semibold text-[#2C2621]/70 flex items-center gap-1.5">
             <Globe2 className="w-3.5 h-3.5 text-[#C19A6B]" />
-            <span>{isMy ? 'နိုင်ငံအလိုက် ရွေးချယ်ရန်:' : 'Filter by Country:'}</span>
+            <span>{isMy ? 'နိုင်ငံအလိုက် ရွေးကြည့်မယ်:' : 'Filter by Country:'}</span>
           </span>
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
             {COUNTRY_OPTIONS.map((c) => (
@@ -112,7 +114,7 @@ export const RecipeTemplatesSection: React.FC<RecipeTemplatesSectionProps> = ({
         <div className="bg-[#2C2621] rounded-xl p-6 sm:p-8 text-[#FFFFF0] relative overflow-hidden">
           <div className="max-w-2xl space-y-3">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-[#C19A6B]">
-              <span>{isMy ? 'အထူးအကြံပြု ဟင်းပွဲ' : 'Featured Recipe'}</span>
+              <span>{isMy ? 'လွယ်ကူအရသာရှိ · အထူးရွေးချယ်မှု' : 'Classic Pick'}</span>
               {featuredRecipe.countryName && (
                 <>
                   <span>·</span>

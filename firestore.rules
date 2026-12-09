@@ -1,0 +1,258 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Security Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(val, maxLen) {
+      return val is list && val.size() <= maxLen && (val.size() == 0 || val[0] is string);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isValidString(data.displayName, 0, 100)
+        && isValidString(data.photoURL, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedRecipe(data, userId, recipeId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'titleMy',
+          'titleEn',
+          'tagline',
+          'category',
+          'difficulty',
+          'prepTimeMinutes',
+          'cookTimeMinutes',
+          'servings',
+          'estimatedCalories',
+          'pantryMatchScore',
+          'ingredients',
+          'steps',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'originalId',
+          'country',
+          'countryName',
+          'countryNameEn',
+          'countryFlag',
+          'titleMy',
+          'titleEn',
+          'titleNative',
+          'tagline',
+          'taglineEn',
+          'category',
+          'categoryEn',
+          'difficulty',
+          'difficultyEn',
+          'prepTimeMinutes',
+          'cookTimeMinutes',
+          'servings',
+          'estimatedCalories',
+          'nutrition',
+          'isLowCalorie',
+          'pantryMatchScore',
+          'mainIngredientsUsed',
+          'missingOrOptionalIngredients',
+          'missingOrOptionalIngredientsEn',
+          'ingredients',
+          'steps',
+          'chefTips',
+          'chefTipsEn',
+          'nutritionHighlights',
+          'nutritionHighlightsEn',
+          'flavorProfile',
+          'flavorProfileEn',
+          'foodConflictWarnings',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == recipeId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidString(data.titleMy, 1, 200)
+        && isValidString(data.titleEn, 1, 200)
+        && isValidString(data.tagline, 0, 500)
+        && isValidString(data.category, 0, 100)
+        && isValidString(data.difficulty, 0, 60)
+        && (data.prepTimeMinutes is int || data.prepTimeMinutes is float)
+        && data.prepTimeMinutes >= 0 && data.prepTimeMinutes <= 1440
+        && (data.cookTimeMinutes is int || data.cookTimeMinutes is float)
+        && data.cookTimeMinutes >= 0 && data.cookTimeMinutes <= 1440
+        && (data.servings is int || data.servings is float)
+        && data.servings >= 1 && data.servings <= 100
+        && isValidString(data.estimatedCalories, 0, 80)
+        && (data.pantryMatchScore is int || data.pantryMatchScore is float)
+        && data.pantryMatchScore >= 0 && data.pantryMatchScore <= 100
+        && data.ingredients is list && data.ingredients.size() >= 1 && data.ingredients.size() <= 50 && data.ingredients[0] is map
+        && data.steps is list && data.steps.size() >= 1 && data.steps.size() <= 40 && data.steps[0] is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('originalId' in data) || isValidString(data.originalId, 0, 200))
+        && (!('country' in data) || isValidString(data.country, 0, 60))
+        && (!('countryName' in data) || isValidString(data.countryName, 0, 100))
+        && (!('countryNameEn' in data) || isValidString(data.countryNameEn, 0, 100))
+        && (!('countryFlag' in data) || isValidString(data.countryFlag, 0, 20))
+        && (!('titleNative' in data) || isValidString(data.titleNative, 0, 200))
+        && (!('taglineEn' in data) || isValidString(data.taglineEn, 0, 500))
+        && (!('categoryEn' in data) || isValidString(data.categoryEn, 0, 100))
+        && (!('difficultyEn' in data) || isValidString(data.difficultyEn, 0, 60))
+        && (!('nutrition' in data) || (data.nutrition is map && data.nutrition.keys().size() <= 15))
+        && (!('isLowCalorie' in data) || data.isLowCalorie is bool)
+        && (!('mainIngredientsUsed' in data) || isValidStringList(data.mainIngredientsUsed, 30))
+        && (!('missingOrOptionalIngredients' in data) || isValidStringList(data.missingOrOptionalIngredients, 30))
+        && (!('missingOrOptionalIngredientsEn' in data) || isValidStringList(data.missingOrOptionalIngredientsEn, 30))
+        && (!('chefTips' in data) || isValidString(data.chefTips, 0, 1000))
+        && (!('chefTipsEn' in data) || isValidString(data.chefTipsEn, 0, 1000))
+        && (!('nutritionHighlights' in data) || isValidString(data.nutritionHighlights, 0, 1000))
+        && (!('nutritionHighlightsEn' in data) || isValidString(data.nutritionHighlightsEn, 0, 1000))
+        && (!('flavorProfile' in data) || isValidString(data.flavorProfile, 0, 300))
+        && (!('flavorProfileEn' in data) || isValidString(data.flavorProfileEn, 0, 300))
+        && (!('foodConflictWarnings' in data) || (data.foodConflictWarnings is list && data.foodConflictWarnings.size() <= 20 && (data.foodConflictWarnings.size() == 0 || data.foodConflictWarnings[0] is map)));
+    }
+
+    // --- User Profiles ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isEmailVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isEmailVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+
+      allow delete: if false;
+
+      // --- Saved Recipes Subcollection ---
+      match /savedRecipes/{recipeId} {
+        allow get: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(recipeId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow list: if isSignedIn()
+          && isValidId(userId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isSignedIn()
+          && isEmailVerified()
+          && isValidId(userId)
+          && isValidId(recipeId)
+          && isOwner(userId)
+          && isValidSavedRecipe(incoming(), userId, recipeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isSignedIn()
+          && isEmailVerified()
+          && isValidId(userId)
+          && isValidId(recipeId)
+          && isOwner(userId)
+          && isValidSavedRecipe(incoming(), userId, recipeId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'titleMy',
+            'titleEn',
+            'titleNative',
+            'tagline',
+            'taglineEn',
+            'category',
+            'categoryEn',
+            'difficulty',
+            'difficultyEn',
+            'prepTimeMinutes',
+            'cookTimeMinutes',
+            'servings',
+            'estimatedCalories',
+            'nutrition',
+            'isLowCalorie',
+            'pantryMatchScore',
+            'mainIngredientsUsed',
+            'missingOrOptionalIngredients',
+            'missingOrOptionalIngredientsEn',
+            'ingredients',
+            'steps',
+            'chefTips',
+            'chefTipsEn',
+            'nutritionHighlights',
+            'nutritionHighlightsEn',
+            'flavorProfile',
+            'flavorProfileEn',
+            'foodConflictWarnings',
+            'updatedAt'
+          ]);
+
+        allow delete: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(recipeId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+    }
+  }
+}

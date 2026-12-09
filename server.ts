@@ -222,6 +222,7 @@ app.post(['/api/recipe/generate', '/recipe/generate'], async (req, res) => {
       servings = 2,
       dietary = '',
       language = 'my',
+      cookingPersona = '',
       model,
     } = req.body;
 
@@ -265,19 +266,27 @@ CRITICAL RESPONSIBILITIES:
    If ANY contraindicated pairing or health hazard is found, provide explicit warnings in "foodConflictWarnings".
 3. LANGUAGE: All recipe titles, steps, and tips must be written fluently in the requested language: "${language}" (my: Burmese, en: English, th: Thai, zh: Chinese, km: Khmer, lo: Lao, es: Spanish). If Burmese (my) is chosen, use natural, appetizing Burmese prose.`;
 
+    const personaInstruction =
+      cookingPersona === 'student'
+        ? 'Student Mode (ကျောင်းသား): Keep recipes fast (under 20 mins), budget-friendly, single-pan or minimal steps, with simple ingredients.'
+        : cookingPersona === 'homemaker'
+        ? 'Homemaker Mode (အိမ်ရှင်မ): Craft comforting, rich, well-rounded family-style dishes with authentic depth of flavor.'
+        : 'Standard Home Cooking';
+
     const userPrompt = `
 KITCHEN SITUATION:
 - Ingredients available: ${ingredientsListStr || 'None specified in text (inspect attached photo)'}
 - Household Pantry Staples Available: ${pantryStaplesStr || 'Oil, Salt, Seasoning, Garlic, Onions, Soy sauce, Turmeric'}
 - Target Country / Cuisine: ${targetCountryDesc} (${countryOrigin})
 - Category / Dish Type: ${cuisineType}
+- Cook Profile: ${personaInstruction}
 - Maximum Cooking Time: ${cookingTimeMax}
 - Number of Diners: ${servings} persons
 - Dietary / Allergies: ${dietary || 'None'}
 - Response Language: ${language}
 
 MISSION:
-1. Formulate 2 to 3 delicious, authentic recipes fitting the requested cuisine style (${targetCountryDesc}).
+1. Formulate 2 to 3 delicious, authentic recipes fitting the requested cuisine style (${targetCountryDesc}), dish type (${cuisineType}), and cook profile (${personaInstruction}).
 2. Provide step-by-step instructions with timer minutes and chef tips.
 3. CALORIE & NUTRITION CALCULATION: Calculate precise calories per serving (e.g. "280 kcal"), nutritional values (protein, carbs, fat, fiber). If possible, include at least one healthy low-calorie recipe (< 350 kcal per serving).
 4. If any ingredients clash or are contraindicated, report them in "foodConflictWarnings".
@@ -309,10 +318,13 @@ Return strictly valid JSON with this exact structure (no markdown, no extra text
       "countryFlag": "🇹🇭",
       "titleMy": "Recipe name in Burmese",
       "titleEn": "Recipe title in English",
-      "titleNative": "Original native title (e.g. ต้มยำกุ้ง)",
-      "tagline": "Appetizing description in target language",
-      "category": "Curry / Soup / Stir-fry",
-      "difficulty": "Easy / Medium / Hard",
+      "titleNative": "Recipe title in target language (${language}) or original cuisine name",
+      "tagline": "Appetizing description in target language (${language})",
+      "taglineEn": "Appetizing description in English",
+      "category": "Dish style in target language (${language})",
+      "categoryEn": "Curry / Soup / Stir-fry / Salad",
+      "difficulty": "Difficulty in target language (${language})",
+      "difficultyEn": "Easy / Medium / Hard",
       "prepTimeMinutes": 10,
       "cookTimeMinutes": 20,
       "servings": ${servings},
@@ -324,7 +336,8 @@ Return strictly valid JSON with this exact structure (no markdown, no extra text
         {
           "itemMy": "Item in Burmese/target language",
           "itemEn": "Item in English",
-          "amount": "Quantity",
+          "amount": "Quantity in target language",
+          "amountEn": "Quantity in English",
           "isPantryStaple": false,
           "note": "Prep note"
         }
@@ -332,15 +345,20 @@ Return strictly valid JSON with this exact structure (no markdown, no extra text
       "steps": [
         {
           "stepNumber": 1,
-          "title": "Step title in target language",
-          "instruction": "Detailed instruction in target language",
+          "title": "Step title fluently written in target language (${language})",
+          "titleEn": "Step title in English",
+          "instruction": "Detailed step-by-step instruction fluently written in target language (${language})",
+          "instructionEn": "Detailed step-by-step instruction in English",
           "timerMinutes": 5,
-          "tip": "Helpful tip"
+          "tip": "Helpful cooking tip in target language (${language})",
+          "tipEn": "Helpful cooking tip in English"
         }
       ],
-      "chefTips": "Master Chef secret technique in target language",
-      "nutritionHighlights": "Nutritional benefits in target language",
-      "flavorProfile": "Taste description (e.g. spicy, sour, aromatic)"
+      "chefTips": "Master Chef secret technique in target language (${language})",
+      "chefTipsEn": "Master Chef secret technique in English",
+      "nutritionHighlights": "Nutritional benefits in target language (${language})",
+      "nutritionHighlightsEn": "Nutritional benefits in English",
+      "flavorProfile": "Taste description in target language (${language})"
     }
   ]
 }
@@ -374,7 +392,36 @@ Return strictly valid JSON with this exact structure (no markdown, no extra text
         countryOrigin,
         servings,
         language: language as any,
+        cookingPersona: cookingPersona === 'student' || cookingPersona === 'homemaker' ? cookingPersona : undefined,
       });
+    } else {
+      result.generatedLanguage = language;
+      result.recipes = result.recipes.map((r: any) => ({
+        ...r,
+        generatedLanguage: language,
+        steps: Array.isArray(r.steps)
+          ? r.steps.map((st: any) => ({
+              ...st,
+              translations: {
+                ...(st.translations || {}),
+                [language]: {
+                  title: st.title,
+                  instruction: st.instruction,
+                  tip: st.tip,
+                },
+                ...(st.titleEn || st.instructionEn
+                  ? {
+                      en: {
+                        title: st.titleEn || st.title,
+                        instruction: st.instructionEn || st.instruction,
+                        tip: st.tipEn || st.tip,
+                      },
+                    }
+                  : {}),
+              },
+            }))
+          : [],
+      }));
     }
 
     // Double check food clash warnings on the final result
@@ -415,6 +462,7 @@ Return strictly valid JSON with this exact structure (no markdown, no extra text
         countryOrigin = 'all',
         servings = 2,
         language = 'my',
+        cookingPersona = '',
       } = req.body || {};
       const fallbackResult = generateLocalFallbackRecipes({
         ingredients: Array.isArray(ingredients) && ingredients.length > 0 ? ingredients : ['ကြက်သား', 'အာလူး'],
@@ -423,6 +471,7 @@ Return strictly valid JSON with this exact structure (no markdown, no extra text
         countryOrigin,
         servings,
         language: language as any,
+        cookingPersona: cookingPersona === 'student' || cookingPersona === 'homemaker' ? cookingPersona : undefined,
       });
       return res.json(fallbackResult);
     } catch {
@@ -431,6 +480,140 @@ Return strictly valid JSON with this exact structure (no markdown, no extra text
         details: err?.message || String(err),
       });
     }
+  }
+});
+
+// 3. Translate/adapt existing recipes & step-by-step instructions when user switches language
+app.post(['/api/recipe/localize', '/recipe/localize'], async (req, res) => {
+  try {
+    const { recipes = [], kitchenSummary = '', targetLanguage = 'en' } = req.body || {};
+    if (!Array.isArray(recipes) || recipes.length === 0) {
+      return res.json({ recipes: [], kitchenSummary });
+    }
+
+    const langNames: Record<string, string> = {
+      my: 'Natural conversational Burmese (မြန်မာဘာသာ)',
+      en: 'Natural English',
+      th: 'Natural Thai (ภาษาไทย)',
+      zh: 'Natural Simplified Chinese (简体中文)',
+      km: 'Natural Khmer (ភាសាខ្មែរ)',
+      lo: 'Natural Lao (ພາສາລາວ)',
+      es: 'Natural Spanish (Español)',
+    };
+    const langLabel = langNames[targetLanguage] || 'Natural English';
+
+    const compactPayload = recipes.map((r: any) => ({
+      id: r.id,
+      title: r.titleEn || r.titleMy,
+      tagline: r.taglineEn || r.tagline,
+      category: r.categoryEn || r.category,
+      difficulty: r.difficultyEn || r.difficulty,
+      chefTips: r.chefTipsEn || r.chefTips || '',
+      nutritionHighlights: r.nutritionHighlightsEn || r.nutritionHighlights || '',
+      steps: (r.steps || []).map((s: any) => ({
+        stepNumber: s.stepNumber,
+        title: s.titleEn || s.title,
+        instruction: s.instructionEn || s.instruction,
+        tip: s.tipEn || s.tip || '',
+      })),
+    }));
+
+    const userPrompt = `Translate the following culinary summary and recipe steps fluently into ${langLabel}.
+Keep culinary measurements, clarity, and natural cooking tone accurate.
+Input JSON:
+${JSON.stringify({ kitchenSummary, recipes: compactPayload })}
+
+Return ONLY valid JSON matching:
+{
+  "kitchenSummary": "translated summary",
+  "recipes": [
+    {
+      "id": "same recipe id",
+      "title": "translated dish title",
+      "tagline": "translated tagline",
+      "category": "translated category",
+      "difficulty": "translated difficulty",
+      "chefTips": "translated chef tips",
+      "nutritionHighlights": "translated nutrition note",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "title": "translated step title",
+          "instruction": "translated step instruction",
+          "tip": "translated step tip or empty string"
+        }
+      ]
+    }
+  ]
+}`;
+
+    const text = await dispatchAICall({
+      systemPrompt: `You are a bilingual culinary translator fluent in Burmese, English, Thai, Chinese, Khmer, Lao, and Spanish. Return valid JSON only.`,
+      userPrompt,
+      model: 'gemini-3.1-flash-lite',
+    });
+
+    const parsed = safeParseJson(text);
+    if (!parsed || !Array.isArray(parsed.recipes)) {
+      return res.status(200).json({ recipes, kitchenSummary, localized: false });
+    }
+
+    const byId = new Map<string, any>();
+    for (const item of parsed.recipes) {
+      if (item?.id) byId.set(item.id, item);
+    }
+
+    const updatedRecipes = recipes.map((orig: any) => {
+      const tr = byId.get(orig.id);
+      if (!tr) return orig;
+      const stepMap = new Map<number, any>();
+      for (const st of tr.steps || []) {
+        if (typeof st?.stepNumber === 'number') stepMap.set(st.stepNumber, st);
+      }
+
+      return {
+        ...orig,
+        localizedMeta: {
+          ...(orig.localizedMeta || {}),
+          [targetLanguage]: {
+            title: tr.title,
+            tagline: tr.tagline,
+            category: tr.category,
+            difficulty: tr.difficulty,
+            chefTips: tr.chefTips,
+            nutritionHighlights: tr.nutritionHighlights,
+          },
+        },
+        steps: (orig.steps || []).map((st: any) => {
+          const translatedStep = stepMap.get(st.stepNumber);
+          if (!translatedStep) return st;
+          return {
+            ...st,
+            translations: {
+              ...(st.translations || {}),
+              [targetLanguage]: {
+                title: translatedStep.title || st.titleEn || st.title,
+                instruction: translatedStep.instruction || st.instructionEn || st.instruction,
+                tip: translatedStep.tip || undefined,
+              },
+            },
+          };
+        }),
+      };
+    });
+
+    return res.json({
+      kitchenSummary: parsed.kitchenSummary || kitchenSummary,
+      recipes: updatedRecipes,
+      localized: true,
+    });
+  } catch (err: any) {
+    console.warn('[API] /api/recipe/localize fallback:', err?.message || err);
+    return res.status(200).json({
+      recipes: req.body?.recipes || [],
+      kitchenSummary: req.body?.kitchenSummary || '',
+      localized: false,
+    });
   }
 });
 

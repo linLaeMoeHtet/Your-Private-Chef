@@ -16,6 +16,13 @@ import {
 import { Recipe, SupportedLanguage } from '../types';
 import { playKitchenChime } from '../utils/audio';
 import { getUIText } from '../utils/translations';
+import {
+  getLocaleLabel,
+  getLocalizedRecipeChefTips,
+  getLocalizedRecipeTitle,
+  getLocalizedStep,
+  getSpeechLanguageBcp47,
+} from '../utils/recipeLocale';
 
 interface CookingModeModalProps {
   recipe: Recipe | null;
@@ -30,7 +37,6 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
 }) => {
   if (!recipe) return null;
 
-  const isMy = language === 'my';
   const steps = recipe.steps || [];
 
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -46,6 +52,11 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
   const [isSpeaking, setIsSpeaking] = useState(false);
 
   const currentStep = steps[currentStepIndex];
+  const localizedCurrentStep = currentStep
+    ? getLocalizedStep(currentStep, language, recipe)
+    : { title: '', instruction: '', tip: '' };
+  const localizedTitle = getLocalizedRecipeTitle(recipe, language);
+  const localizedChefTips = getLocalizedRecipeChefTips(recipe, language);
 
   // Initialize or reset timer whenever step changes
   useEffect(() => {
@@ -138,17 +149,24 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
       return;
     }
 
-    const textToRead = `${currentStep.title}. ${currentStep.instruction}. ${
-      currentStep.tip ? `မှတ်ချက်: ${currentStep.tip}` : ''
+    const textToRead = `${localizedCurrentStep.title}. ${localizedCurrentStep.instruction}. ${
+      localizedCurrentStep.tip
+        ? `${getLocaleLabel('chefNoteLabel', language)}: ${localizedCurrentStep.tip}`
+        : ''
     }`;
 
     const utterance = new SpeechSynthesisUtterance(textToRead);
+    const bcp47 = getSpeechLanguageBcp47(language);
+    utterance.lang = bcp47;
     utterance.rate = 0.95;
 
     const voices = window.speechSynthesis.getVoices();
-    const burmeseVoice = voices.find((v) => v.lang.startsWith('my') || v.lang.includes('burmese'));
-    if (burmeseVoice) {
-      utterance.voice = burmeseVoice;
+    const langPrefix = language;
+    const matchedVoice =
+      voices.find((v) => v.lang.toLowerCase().startsWith(bcp47.toLowerCase())) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
+    if (matchedVoice) {
+      utterance.voice = matchedVoice;
     }
 
     utterance.onend = () => setIsSpeaking(false);
@@ -188,10 +206,10 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
           </div>
           <div className="min-w-0">
             <div className="text-[11px] font-mono text-[#C19A6B] uppercase tracking-wider">
-              Your Private Chef · {isMy ? 'ချက်ပြုတ်မုဒ်' : 'Cooking Mode'}
+              Your Private Chef · {getLocaleLabel('cookingModeBadge', language)}
             </div>
             <h2 className="text-sm sm:text-lg font-serif font-bold text-[#FFFFF0] truncate max-w-[200px] xs:max-w-xs sm:max-w-md">
-              {recipe.titleMy}
+              {localizedTitle}
             </h2>
           </div>
         </div>
@@ -199,7 +217,7 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
         <button
           onClick={onClose}
           className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-[#FFFFF0]/80 hover:text-[#FFFFF0] transition-colors cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
-          title="Exit Cooking Mode"
+          title={getUIText('close', language)}
         >
           <X className="w-5 h-5" />
         </button>
@@ -212,14 +230,12 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
             <div className="space-y-4 sm:space-y-6">
               {/* Progress Indicator */}
               <div className="space-y-1.5 sm:space-y-2">
-                <div className="flex items-center justify-between text-xs sm:text-sm font-mono text-[#FFFFF0]/60">
+                <div className="flex items-center justify-between text-xs sm:text-sm font-mono text-[#FFFFF0]/60 tabular-nums">
                   <span>
-                    {isMy
-                      ? `အဆင့် ${currentStepIndex + 1} / ${steps.length}`
-                      : `Step ${currentStepIndex + 1} of ${steps.length}`}
+                    {getUIText('step', language)} {currentStepIndex + 1} / {steps.length}
                   </span>
                   <span>
-                    {Math.round(((currentStepIndex + 1) / steps.length) * 100)}% {isMy ? 'ပြီးစီး' : 'Done'}
+                    {Math.round(((currentStepIndex + 1) / steps.length) * 100)}% {getLocaleLabel('completedLabel', language)}
                   </span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
@@ -249,26 +265,26 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
                 </button>
 
                 <div className="pr-10 sm:pr-14">
-                  <span className="inline-block px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-xs font-bold bg-amber-900/60 text-amber-300 border border-amber-700 mb-2 sm:mb-3">
-                    {isMy ? `အဆင့် ${currentStep?.stepNumber}` : `Step ${currentStep?.stepNumber}`}
+                  <span className="inline-block px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-md text-xs font-mono font-semibold bg-amber-900/60 text-amber-300 border border-amber-700 mb-2 sm:mb-3">
+                    {getUIText('step', language)} {currentStep?.stepNumber}
                   </span>
-                  <h3 className="text-base sm:text-2xl font-black text-white leading-snug">
-                    {currentStep?.title}
+                  <h3 className="font-serif text-lg sm:text-2xl font-bold text-white leading-snug">
+                    {localizedCurrentStep.title}
                   </h3>
                 </div>
 
                 <div className="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-stone-800">
-                  <p className="text-stone-200 text-sm sm:text-lg lg:text-xl leading-relaxed sm:leading-loose">
-                    {currentStep?.instruction}
+                  <p className="text-stone-200 text-sm sm:text-lg lg:text-xl leading-[1.75] sm:leading-[1.85]">
+                    {localizedCurrentStep.instruction}
                   </p>
                 </div>
 
-                {currentStep?.tip && (
+                {localizedCurrentStep.tip && (
                   <div className="mt-3 sm:mt-5 p-3 sm:p-3.5 rounded-xl sm:rounded-2xl bg-amber-950/40 border border-amber-800/80 text-amber-200 text-xs sm:text-sm flex items-start gap-2">
                     <Sparkles className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                     <div>
-                      <strong className="font-bold">{isMy ? 'စားဖိုမှူး အကြံပေးချက်:' : 'Chef Note:'}</strong>{' '}
-                      {currentStep.tip}
+                      <strong className="font-bold">{getLocaleLabel('chefNoteLabel', language)}:</strong>{' '}
+                      {localizedCurrentStep.tip}
                     </div>
                   </div>
                 )}
@@ -300,10 +316,10 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
                       </div>
                       <div>
                         <span className="text-[11px] sm:text-xs text-stone-400 block font-semibold">
-                          {isMy ? 'ချက်ပြုတ်ချိန် ချိန်စက်' : 'Kitchen Timer'}
+                          {getLocaleLabel('kitchenTimer', language)}
                         </span>
                         <span
-                          className={`text-2xl sm:text-4xl font-mono font-black tracking-wider ${
+                          className={`text-2xl sm:text-4xl font-mono font-bold tracking-wider tabular-nums ${
                             timerFinished
                               ? 'text-emerald-400'
                               : isTimerRunning
@@ -331,17 +347,17 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
                         {isTimerRunning ? (
                           <>
                             <Pause className="w-4 h-4 fill-current shrink-0" />
-                            <span>{isMy ? 'ခေတ္တရပ်မည်' : 'Pause'}</span>
+                            <span>{getUIText('pauseTimer', language)}</span>
                           </>
                         ) : timerFinished ? (
                           <>
                             <RotateCcw className="w-4 h-4 shrink-0" />
-                            <span>{isMy ? 'ပြန်စမည်' : 'Restart'}</span>
+                            <span>{getUIText('resetTimer', language)}</span>
                           </>
                         ) : (
                           <>
                             <Play className="w-4 h-4 fill-current shrink-0" />
-                            <span>{isMy ? 'အချိန်စတင်မည်' : 'Start Timer'}</span>
+                            <span>{getUIText('startTimer', language)}</span>
                           </>
                         )}
                       </button>
@@ -352,14 +368,14 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
                         className="py-2 px-3 rounded-xl sm:rounded-2xl bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-semibold border border-stone-700 cursor-pointer min-h-[42px]"
                         title="Add 1 minute"
                       >
-                        +1 {isMy ? 'မိနစ်' : 'min'}
+                        +1 {getUIText('minutes', language)}
                       </button>
 
                       <button
                         type="button"
                         onClick={resetTimer}
                         className="p-2 rounded-xl sm:rounded-2xl bg-stone-800 hover:bg-stone-700 text-stone-400 hover:text-white border border-stone-700 cursor-pointer min-h-[42px] min-w-[42px] flex items-center justify-center"
-                        title="Reset"
+                        title={getUIText('resetTimer', language)}
                       >
                         <RotateCcw className="w-4 h-4" />
                       </button>
@@ -368,7 +384,7 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
 
                   {timerFinished && (
                     <div className="mt-2 text-center text-xs font-bold text-emerald-400 animate-pulse">
-                      🔔 {isMy ? 'အချိန်ပြည့်ပါပြီ! နောက်တစ်ဆင့်သို့ ဆက်သွားနိုင်ပါသည်' : 'Time is up! Ready for next step'}
+                      🔔 {getLocaleLabel('timeIsUpNext', language)}
                     </div>
                   )}
                 </div>
@@ -383,25 +399,23 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
 
               <div>
                 <span className="text-amber-400 font-bold text-xs uppercase tracking-widest block mb-1">
-                  {isMy ? 'ဂုဏ်ယူပါသည်' : 'Congratulations'}
+                  {getLocaleLabel('congrats', language)}
                 </span>
-                <h3 className="text-xl sm:text-3xl font-black text-white">
-                  {isMy ? 'ဟင်းချက်ပြီးစီးပါပြီ!' : 'Cooking Completed!'}
+                <h3 className="font-serif text-xl sm:text-3xl font-bold text-white">
+                  {getLocaleLabel('cookingCompleted', language)}
                 </h3>
                 <p className="text-stone-300 text-xs sm:text-base mt-2 max-w-md mx-auto leading-relaxed">
-                  {isMy
-                    ? `${recipe.titleMy} ကို အောင်မြင်စွာ ချက်ပြုတ်ပြီးပါပြီ။ မိသားစုနှင့်အတူ အရသာရှိရှိ သုံးဆောင်နိုင်ပါပြီ။`
-                    : `Your delicious ${recipe.titleMy} is now ready to serve and enjoy.`}
+                  {localizedTitle}
                 </p>
               </div>
 
-              {recipe.chefTips && (
+              {localizedChefTips && (
                 <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-950/40 border border-amber-800 text-left text-xs sm:text-sm text-amber-200">
                   <div className="font-bold mb-1 flex items-center gap-1.5 text-amber-400">
                     <Sparkles className="w-4 h-4 shrink-0" />
-                    <span>{isMy ? 'စားသုံးရန် အကြံပြုချက်:' : 'Serving Recommendation:'}</span>
+                    <span>{getLocaleLabel('servingRecommendation', language)}:</span>
                   </div>
-                  <p className="leading-relaxed">{recipe.chefTips}</p>
+                  <p className="leading-relaxed">{localizedChefTips}</p>
                 </div>
               )}
 
@@ -414,14 +428,14 @@ export const CookingModeModal: React.FC<CookingModeModalProps> = ({
                   }}
                   className="w-full sm:w-auto py-2.5 sm:py-3 px-5 rounded-2xl bg-stone-800 hover:bg-stone-700 text-stone-200 font-bold text-xs sm:text-sm cursor-pointer min-h-[44px]"
                 >
-                  {isMy ? 'အစမှ ပြန်လည်ကြည့်မည်' : 'Review from Start'}
+                  {getLocaleLabel('reviewFromStart', language)}
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
                   className="w-full sm:w-auto py-2.5 sm:py-3 px-6 rounded-2xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-bold text-xs sm:text-sm shadow-lg shadow-orange-600/30 cursor-pointer min-h-[44px]"
                 >
-                  {isMy ? 'ချက်ပြုတ်မုဒ်မှ ထွက်မည်' : 'Exit to Recipes'}
+                  {getLocaleLabel('exitToRecipes', language)}
                 </button>
               </div>
             </div>

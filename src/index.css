@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: 'Playfair Display', 'Noto Sans Myanmar', Georgia, serif;
-  --font-sans: 'Plus Jakarta Sans', 'Noto Sans Myanmar', 'Pyidaungsu', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-serif: 'Fraunces', 'Noto Sans Myanmar', 'Noto Sans Thai', 'Noto Sans Khmer', 'Noto Sans Lao', Georgia, serif;
+  --font-sans: 'Manrope', 'Noto Sans Myanmar', 'Noto Sans Thai', 'Noto Sans Khmer', 'Noto Sans Lao', 'Pyidaungsu', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
@@ -20,14 +20,16 @@
     overflow-x: hidden;
     background-color: #FFFFF0;
     color: #2C2621;
+    font-size: 16px;
   }
 
   body {
     font-family: var(--font-sans);
     background-color: #FFFFF0;
     color: #2C2621;
-    line-height: 1.65;
+    line-height: 1.7;
     letter-spacing: 0.005em;
+    font-feature-settings: "cv02", "cv03", "cv04";
     overflow-x: hidden;
     min-height: 100vh;
     min-height: 100dvh;
@@ -37,20 +39,23 @@
   h1, h2, h3, .font-display {
     font-family: var(--font-serif);
     letter-spacing: -0.02em;
+    text-wrap: balance;
+    font-variation-settings: "SOFT" 45, "WONK" 0;
   }
 }
 
 .ivory-label {
   font-family: var(--font-mono);
   font-size: 0.6875rem;
+  font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: rgba(44, 38, 33, 0.6);
+  color: rgba(44, 38, 33, 0.62);
 }
 
 .ivory-card {
   border: 1px solid rgba(44, 38, 33, 0.12);
-  background: rgba(255, 255, 255, 0.52);
+  background: rgba(255, 255, 255, 0.58);
 }
 
 /* Safe area padding utilities for mobile phones */

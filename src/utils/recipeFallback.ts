@@ -1,5 +1,12 @@
 import { Recipe, GenerationResult, SupportedLanguage } from '../types';
 import { RECIPE_TEMPLATES } from '../data/recipeTemplates';
+import {
+  getGuidedDishes,
+  findMatchingGuidedDishes,
+  GuidedCountryId,
+  GuidedStyleId,
+  GuidedPersonaId,
+} from '../data/guidedRecipes';
 import { checkFoodConflicts } from './foodConflicts';
 import { enrichRecipeWithCalories, isRecipeLowCalorie } from './calorieCalculator';
 
@@ -10,28 +17,59 @@ interface FallbackParams {
   countryOrigin?: string;
   servings?: number;
   language?: SupportedLanguage;
+  cookingPersona?: 'student' | 'homemaker';
 }
+
+function resolveGuidedStyle(cuisineType?: string): GuidedStyleId | null {
+  if (!cuisineType) return null;
+  const lower = cuisineType.toLowerCase();
+  if (lower.includes('အကြော်') || lower.includes('fry') || lower.includes('crispy')) return 'fry';
+  if (lower.includes('အပြုတ်') || lower.includes('ဟင်းချို') || lower.includes('soup') || lower.includes('broth')) return 'soup';
+  if (lower.includes('အသုပ်') || lower.includes('salad')) return 'salad';
+  if (lower.includes('curry') || lower.includes('ဟင်း') || lower.includes('braise')) return 'curry';
+  return null;
+}
+
+const VALID_COUNTRIES: GuidedCountryId[] = ['my', 'th', 'zh', 'km', 'lo', 'es'];
 
 /**
  * Intelligent client-side / offline culinary matching engine.
  * Supports country filtering (Myanmar, Thailand, China, Cambodia, Laos, Spain),
- * multi-language translations, and real-time food conflict evaluation.
+ * cooking style & student/homemaker persona matching, multi-language translations,
+ * and real-time food conflict evaluation.
  */
 export function generateLocalFallbackRecipes(params: FallbackParams): GenerationResult {
   const userIngredients = params.ingredients.map((i) => i.trim().toLowerCase());
-  const servings = params.servings || 2;
+  const servings = params.servings || (params.cookingPersona === 'student' ? 1 : 2);
   const lang: SupportedLanguage = params.language || 'my';
   const targetCountry = params.countryOrigin || 'all';
+  const guidedStyle = resolveGuidedStyle(params.cuisineType);
+  const persona: GuidedPersonaId = params.cookingPersona === 'student' ? 'student' : 'homemaker';
+
+  // Combine matched multi-language guided dishes + templates
+  const smartGuidedMatches = findMatchingGuidedDishes({
+    ingredients: params.ingredients,
+    countryId: targetCountry,
+    styleId: guidedStyle,
+    personaId: params.cookingPersona ? persona : null,
+    limit: 6,
+  });
+
+  let basePool: Recipe[] = [...smartGuidedMatches, ...RECIPE_TEMPLATES];
+  if (VALID_COUNTRIES.includes(targetCountry as GuidedCountryId) && guidedStyle) {
+    const guidedMatches = getGuidedDishes(targetCountry as GuidedCountryId, guidedStyle, persona);
+    basePool = [...smartGuidedMatches, ...guidedMatches, ...RECIPE_TEMPLATES];
+  }
 
   // Filter templates by country if specified
-  const pool = RECIPE_TEMPLATES.filter((tmpl) => {
+  const pool = basePool.filter((tmpl) => {
     if (!targetCountry || targetCountry === 'all' || targetCountry === 'အားလုံး') return true;
     return tmpl.country === targetCountry;
   });
 
-  const availablePool = pool.length > 0 ? pool : RECIPE_TEMPLATES;
+  const availablePool = pool.length > 0 ? pool : basePool;
 
-  // Score templates by ingredient match
+  // Score templates by ingredient match, style match, and persona match
   const scoredTemplates = availablePool.map((tmpl) => {
     let score = 0;
     const allTmplItems = [
@@ -44,11 +82,26 @@ export function generateLocalFallbackRecipes(params: FallbackParams): Generation
     ];
 
     userIngredients.forEach((userIng) => {
-      const match = allTmplItems.some((tmplItem) =>
-        tmplItem.includes(userIng) || userIng.includes(tmplItem)
+      const match = allTmplItems.some(
+        (tmplItem) => tmplItem.includes(userIng) || userIng.includes(tmplItem)
       );
       if (match) score += 30;
     });
+
+    if (guidedStyle) {
+      const tmplStyle = resolveGuidedStyle(`${tmpl.category} ${tmpl.categoryEn || ''}`);
+      if (tmplStyle === guidedStyle) {
+        score += 20;
+      }
+    }
+
+    if (params.cookingPersona === 'student' && tmpl.prepTimeMinutes + tmpl.cookTimeMinutes <= 22) {
+      score += 10;
+    }
+
+    if (tmpl.steps?.[0]?.translations?.th && tmpl.steps?.[0]?.translations?.es) {
+      score += 15;
+    }
 
     return {
       template: tmpl,
@@ -59,14 +112,25 @@ export function generateLocalFallbackRecipes(params: FallbackParams): Generation
   // Sort by score descending
   scoredTemplates.sort((a, b) => b.score - a.score);
 
-  // Take top 3 and calculate calories
-  const selectedRecipes: Recipe[] = scoredTemplates.slice(0, 3).map((item, index) => {
+  // Take top 3 unique titles and calculate calories
+  const picked: { template: Recipe; score: number }[] = [];
+  const seenTitles = new Set<string>();
+  for (const item of scoredTemplates) {
+    if (!seenTitles.has(item.template.titleMy)) {
+      seenTitles.add(item.template.titleMy);
+      picked.push(item);
+      if (picked.length >= 3) break;
+    }
+  }
+
+  const selectedRecipes: Recipe[] = picked.map((item, index) => {
     const base = item.template;
     const initialRecipe: Recipe = {
       ...base,
       id: `local-recipe-${index + 1}-${Date.now()}`,
+      generatedLanguage: base.steps?.[0]?.translations?.[lang] ? lang : undefined,
       servings,
-      pantryMatchScore: item.score > 0 ? Math.max(item.score, 75) : 80,
+      pantryMatchScore: item.score > 0 ? Math.max(item.score, 78) : 82,
     };
     return enrichRecipeWithCalories(initialRecipe);
   });
@@ -88,6 +152,7 @@ export function generateLocalFallbackRecipes(params: FallbackParams): Generation
   };
 
   return {
+    generatedLanguage: lang,
     detectedIngredients: userIngredients.map((ing) => ({
       nameMy: ing,
       nameEn: ing,

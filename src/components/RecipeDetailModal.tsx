@@ -22,6 +22,19 @@ import {
 import { Recipe, SupportedLanguage } from '../types';
 import { getUIText } from '../utils/translations';
 import { calculateRecipeNutrition, getCalorieBadgeDetails } from '../utils/calorieCalculator';
+import {
+  getLocaleLabel,
+  getLocalizedIngredientAmount,
+  getLocalizedIngredientName,
+  getLocalizedRecipeCategory,
+  getLocalizedRecipeChefTips,
+  getLocalizedRecipeDifficulty,
+  getLocalizedRecipeNutritionHighlights,
+  getLocalizedRecipeSubtitle,
+  getLocalizedRecipeTagline,
+  getLocalizedRecipeTitle,
+  getLocalizedStep,
+} from '../utils/recipeLocale';
 
 interface RecipeDetailModalProps {
   recipe: Recipe | null;
@@ -54,30 +67,41 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
 
   const calorieBadge = getCalorieBadgeDetails(currentNutrition.calorieTier, language);
 
+  const displayTitle = getLocalizedRecipeTitle(recipe, language);
+  const displaySubtitle = getLocalizedRecipeSubtitle(recipe, language);
+  const displayTagline = getLocalizedRecipeTagline(recipe, language);
+  const displayCategory = getLocalizedRecipeCategory(recipe, language);
+  const displayDifficulty = getLocalizedRecipeDifficulty(recipe, language);
+  const displayChefTips = getLocalizedRecipeChefTips(recipe, language);
+  const displayNutritionNote = getLocalizedRecipeNutritionHighlights(recipe, language);
+
   const toggleCheck = (idx: number) => {
     setCheckedIngredients((prev) => ({ ...prev, [idx]: !prev[idx] }));
   };
 
   const handleCopyRecipe = () => {
     const textLines = [
-      `🍳 ${recipe.titleMy} (${recipe.titleEn || recipe.titleNative || ''})`,
+      `🍳 ${displayTitle}${displaySubtitle ? ` (${displaySubtitle})` : ''}`,
       `⏱️ ${getUIText('cookTime', language)}: ${recipe.cookTimeMinutes} ${getUIText('minutes', language)} | ${getUIText('prepTime', language)}: ${recipe.prepTimeMinutes} ${getUIText('minutes', language)}`,
-      `👥 ${getUIText('servings', language)}: ${recipe.servings} ${getUIText('persons', language)}`,
+      `👥 ${getUIText('servings', language)}: ${servingsCount} ${getUIText('persons', language)}`,
       '',
       `📌 ${getUIText('ingredientsTab', language)}:`,
       ...recipe.ingredients.map(
-        (ing) => `• ${isMy ? ing.itemMy : ing.itemEn || ing.itemMy} - ${ing.amount}${ing.note ? ` (${ing.note})` : ''}`
-      ),
-      '',
-      `👨‍🍳 ${getUIText('stepsTab', language)}:`,
-      ...recipe.steps.map(
-        (st) =>
-          `${getUIText('step', language)} ${st.stepNumber}: ${st.title}\n${st.instruction}${
-            st.timerMinutes ? ` [${st.timerMinutes} ${getUIText('minutes', language)}]` : ''
+        (ing) =>
+          `• ${getLocalizedIngredientName(ing, language)} - ${getLocalizedIngredientAmount(ing, language)}${
+            ing.note ? ` (${isMy ? ing.note : ing.noteEn || ing.note})` : ''
           }`
       ),
       '',
-      recipe.chefTips ? `💡 ${getUIText('chefTips', language)}: ${recipe.chefTips}` : '',
+      `👨‍🍳 ${getUIText('stepsTab', language)}:`,
+      ...recipe.steps.map((st) => {
+        const loc = getLocalizedStep(st, language, recipe);
+        return `${getUIText('step', language)} ${st.stepNumber}: ${loc.title}\n${loc.instruction}${
+          st.timerMinutes ? ` [${st.timerMinutes} ${getUIText('minutes', language)}]` : ''
+        }${loc.tip ? `\n💡 ${getLocaleLabel('chefNoteLabel', language)}: ${loc.tip}` : ''}`;
+      }),
+      '',
+      displayChefTips ? `💡 ${getUIText('chefTips', language)}: ${displayChefTips}` : '',
       `\n— Your Private Chef —`,
     ];
 
@@ -115,33 +139,33 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
               </span>
             )}
             {recipe.countryFlag && <span aria-hidden="true">·</span>}
-            <span>{isMy ? recipe.category : recipe.categoryEn || recipe.category}</span>
-            {recipe.difficulty && (
+            <span>{displayCategory}</span>
+            {displayDifficulty && (
               <>
                 <span aria-hidden="true">·</span>
-                <span>{isMy ? recipe.difficulty : recipe.difficultyEn || recipe.difficulty}</span>
+                <span>{displayDifficulty}</span>
               </>
             )}
             {recipe.pantryMatchScore && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-emerald-300">{recipe.pantryMatchScore}% Match</span>
+                <span className="text-emerald-300">
+                  {recipe.pantryMatchScore}% {getLocaleLabel('matchLabel', language)}
+                </span>
               </>
             )}
           </div>
 
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight leading-snug pr-8 text-[#FFFFF0]">
-            {isMy ? recipe.titleMy : recipe.titleEn || recipe.titleNative || recipe.titleMy}
+          <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-tight leading-snug pr-8 text-[#FFFFF0]">
+            {displayTitle}
           </h2>
-          {(recipe.titleEn || recipe.titleNative) && (
-            <p className="text-xs sm:text-sm text-[#FFFFF0]/65 font-medium mt-0.5">
-              {isMy ? recipe.titleEn : recipe.titleMy} {recipe.titleNative && `· ${recipe.titleNative}`}
-            </p>
+          {displaySubtitle && (
+            <p className="text-xs sm:text-sm text-[#FFFFF0]/65 font-medium mt-0.5">{displaySubtitle}</p>
           )}
 
-          {recipe.tagline && (
+          {displayTagline && (
             <p className="text-xs sm:text-sm text-[#FFFFF0]/80 mt-2 leading-relaxed line-clamp-2">
-              {isMy ? recipe.tagline : recipe.taglineEn || recipe.tagline}
+              {displayTagline}
             </p>
           )}
 
@@ -356,11 +380,11 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                         <Square className="w-4 h-4 text-[#2C2621]/35 shrink-0" />
                       )}
                       <span className="text-xs sm:text-sm font-medium truncate">
-                        {isMy ? ing.itemMy : ing.itemEn || ing.itemMy}
+                        {getLocalizedIngredientName(ing, language)}
                       </span>
                     </div>
                     <div className="text-xs text-[#2C2621]/65 shrink-0 font-mono">
-                      {isMy ? ing.amount : ing.amountEn || ing.amount}
+                      {getLocalizedIngredientAmount(ing, language)}
                     </div>
                   </div>
                 );
@@ -371,7 +395,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
               <div className="mt-3.5 p-3 rounded-lg bg-[#FFFFF0] border border-[#2C2621]/10 text-xs text-[#2C2621]/80 flex items-start gap-2">
                 <Info className="w-4 h-4 text-[#C19A6B] shrink-0 mt-0.5" />
                 <span>
-                  {isMy ? 'မဖြစ်မနေ မလိုသော်လည်း ထည့်လျှင်ပိုကောင်းသော ပစ္စည်းများ: ' : 'Optional additions: '}
+                  {getLocaleLabel('optionalAdditions', language)}:{' '}
                   <strong>
                     {(isMy
                       ? recipe.missingOrOptionalIngredients
@@ -385,72 +409,73 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
 
           {/* Step-by-Step Instructions */}
           <div>
-            <h3 className="font-bold text-base text-[#2C2621] mb-3.5 flex items-center gap-2">
+            <h3 className="font-serif font-bold text-base sm:text-lg text-[#2C2621] mb-3.5 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#C19A6B] shrink-0" />
               <span>{getUIText('stepsTab', language)}</span>
             </h3>
 
             <div className="space-y-3">
-              {recipe.steps.map((step) => (
-                <div
-                  key={step.stepNumber}
-                  className="p-4 rounded-xl bg-white/70 border border-[#2C2621]/12 space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-6 h-6 rounded-md bg-[#2C2621] text-[#C19A6B] font-mono font-bold text-xs flex items-center justify-center shrink-0">
-                        {step.stepNumber}
-                      </span>
-                      <h4 className="font-bold text-[#2C2621] text-sm sm:text-base truncate">
-                        {isMy ? step.title : step.titleEn || step.title}
-                      </h4>
+              {recipe.steps.map((step) => {
+                const localizedStep = getLocalizedStep(step, language, recipe);
+                return (
+                  <div
+                    key={step.stepNumber}
+                    className="p-4 rounded-xl bg-white/80 border border-[#2C2621]/12 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <span className="w-6 h-6 rounded-md bg-[#2C2621] text-[#C19A6B] font-mono font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                          {step.stepNumber}
+                        </span>
+                        <h4 className="font-serif font-bold text-[#2C2621] text-sm sm:text-base leading-snug">
+                          {localizedStep.title}
+                        </h4>
+                      </div>
+
+                      {step.timerMinutes && (
+                        <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#C19A6B]/15 text-[#2C2621] font-semibold flex items-center gap-1 shrink-0 tabular-nums">
+                          <Clock className="w-3 h-3 text-[#8A673D] shrink-0" />
+                          <span>
+                            {step.timerMinutes} {getUIText('minutes', language)}
+                          </span>
+                        </span>
+                      )}
                     </div>
 
-                    {step.timerMinutes && (
-                      <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#C19A6B]/15 text-[#2C2621] font-semibold flex items-center gap-1 shrink-0">
-                        <Clock className="w-3 h-3 text-[#8A673D] shrink-0" />
-                        <span>{step.timerMinutes}m</span>
-                      </span>
+                    <p className="text-[#2C2621]/82 text-xs sm:text-sm sm:pl-8.5 leading-[1.75]">
+                      {localizedStep.instruction}
+                    </p>
+
+                    {localizedStep.tip && (
+                      <div className="sm:ml-8.5 text-xs text-[#8A673D] bg-[#FFFFF0] p-2.5 rounded-lg border border-[#C19A6B]/30 leading-relaxed">
+                        <strong>{getLocaleLabel('chefNoteLabel', language)}:</strong> {localizedStep.tip}
+                      </div>
                     )}
                   </div>
-
-                  <p className="text-[#2C2621]/80 text-xs sm:text-sm pl-8.5 leading-relaxed">
-                    {isMy ? step.instruction : step.instructionEn || step.instruction}
-                  </p>
-
-                  {step.tip && (
-                    <div className="ml-8.5 text-xs text-[#8A673D] bg-[#FFFFF0] p-2.5 rounded-lg border border-[#C19A6B]/30">
-                      <strong>Tip:</strong> {isMy ? step.tip : step.tipEn || step.tip}
-                    </div>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
           {/* Chef Secrets & Nutrition */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {recipe.chefTips && (
+            {displayChefTips && (
               <div className="p-4 rounded-xl bg-[#FFFFF0] border border-[#C19A6B]/35">
                 <h4 className="font-bold text-[#2C2621] text-xs sm:text-sm mb-1.5 flex items-center gap-1.5">
                   <ChefHat className="w-4 h-4 text-[#C19A6B] shrink-0" />
                   <span>{getUIText('chefTips', language)}</span>
                 </h4>
-                <p className="text-xs text-[#2C2621]/75 leading-relaxed">
-                  {isMy ? recipe.chefTips : recipe.chefTipsEn || recipe.chefTips}
-                </p>
+                <p className="text-xs text-[#2C2621]/75 leading-[1.7]">{displayChefTips}</p>
               </div>
             )}
 
-            {recipe.nutritionHighlights && (
+            {displayNutritionNote && (
               <div className="p-4 rounded-xl bg-[#3F624D]/6 border border-[#3F624D]/25">
                 <h4 className="font-bold text-[#3F624D] text-xs sm:text-sm mb-1.5 flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-[#3F624D] shrink-0" />
                   <span>{getUIText('nutritionHighlights', language)}</span>
                 </h4>
-                <p className="text-xs text-[#2C2621]/75 leading-relaxed">
-                  {isMy ? recipe.nutritionHighlights : recipe.nutritionHighlightsEn || recipe.nutritionHighlights}
-                </p>
+                <p className="text-xs text-[#2C2621]/75 leading-[1.7]">{displayNutritionNote}</p>
               </div>
             )}
           </div>
