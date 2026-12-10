@@ -1,5 +1,9 @@
 # Your Private Chef
 
+🎥 Project Demonstration
+Watch the video demonstration of Your Private Chef to learn how the website works and explore its main features.
+[▶ Watch the Project Demo](https://drive.google.com/file/d/1yDNleyivRPncYgTPLANpEVuHQGNXW3e5/view?usp=sharing)
+
 **Your Private Chef** is an AI-powered, multilingual culinary assistant web application that turns ingredients in your kitchen (or photos of your fridge and pantry) into tailored recipes, curated regional meal sets, live calorie and macro breakdowns, and hands-free cooking guidance—complete with Google Sign-In and Supabase PostgreSQL cloud recipe sync.
 This project is a combination of my own creativity, Html, Css, Javascript knowledge, and AI collaboration.
 ---
