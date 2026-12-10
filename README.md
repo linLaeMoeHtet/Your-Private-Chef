@@ -25,7 +25,7 @@
 - **3D Flip-Card Kitchen Suggestion Box:** Categorized ingredient cards (**Proteins & Eggs**, **Vegetables & Greens**, **Herbs & Aromatics**) built as tactile **3D flip cards** (`rotateY(180deg)`):
   - **Front Face (Ivory):** Ingredient name, bilingual subtitle, category label, and `+` indicator with desktop hover tilt.
   - **Back Face (Espresso & Gold):** Smoothly flips when tapped to display `In Tray` confirmation and tap-to-remove feedback (with full `prefers-reduced-motion` support).
-- **1-Click Pantry Combos, Flavor Moods & Smart Snap:** Pick regional combos, toggle **Flavor Moods** (*Comfort & Cozy, Spicy & Zesty, 15-Min Dash, Crispy & Savory, Light & Fresh*), select cooking formats, or upload/capture a kitchen photo with **Smart Snap** to detect visible ingredients.
+- **1-Click Pantry Combos, Flavor Moods & Smart Snap:** Pick regional combos, toggle **Flavor Moods** (*Comfort & Cozy, Spicy & Zesty, 15-Min Dash, Crispy & Savory, Light & Fresh*), or upload/capture a kitchen photo with **Smart Snap** to detect visible ingredients.
 
 ### Master-Detail AI Recipe Showcase & Cooking Tools
 - **Master-Detail Generated Recipe Layout:** Browse generated dishes in a clean selector rail alongside a full editorial recipe card featuring a **Remix** button, per-serving/total **Calorie & Macro Calculator** with serving-size scaling, checkable ingredients, interactive **step-by-step instructions** with completion tracking, and **Chef's Tips**.

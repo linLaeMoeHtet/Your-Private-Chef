@@ -35,7 +35,6 @@ import { getUIText } from '../utils/translations';
 import { checkFoodConflicts } from '../utils/foodConflicts';
 
 export type FlavorMoodId = 'comfort' | 'spicy' | 'quick' | 'crispy' | 'fresh';
-export type CookingFormatId = 'any-pan' | 'rice-cooker' | 'with-rice' | 'noodle-bowl';
 
 const FLAVOR_MOODS: {
   id: FlavorMoodId;
@@ -90,33 +89,6 @@ const FLAVOR_MOODS: {
     descEn: 'Clean herbs & light balance',
     promptHint: 'Light, herb-forward, healthy low-oil cooking',
     icon: 'leaf',
-  },
-];
-
-const COOKING_FORMATS: {
-  id: CookingFormatId;
-  labelMy: string;
-  labelEn: string;
-  promptHint: string;
-}[] = [
-  { id: 'any-pan', labelMy: 'ပုံမှန် ဒယ်အိုး / ဟင်းအိုး', labelEn: 'Any Pan / Pot', promptHint: '' },
-  {
-    id: 'rice-cooker',
-    labelMy: 'ထမင်းပေါင်းအိုး ၁ အိုးတည်း',
-    labelEn: 'One-Pot / Rice Cooker',
-    promptHint: 'One-pot or rice-cooker friendly method',
-  },
-  {
-    id: 'with-rice',
-    labelMy: 'ထမင်းဖြူနဲ့ မြိန်မြိန်',
-    labelEn: 'Pair With Warm Rice',
-    promptHint: 'Savory dish meant to pair wonderfully with steamed rice',
-  },
-  {
-    id: 'noodle-bowl',
-    labelMy: 'ခေါက်ဆွဲ / ဟင်းရည်ပွဲ',
-    labelEn: 'One-Bowl Noodle / Soup',
-    promptHint: 'Comforting one-bowl noodle or soup presentation',
   },
 ];
 
@@ -183,9 +155,8 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
   const [detectedPhotoItems, setDetectedPhotoItems] = useState<DetectedIngredient[]>([]);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
 
-  // Creative mood, cooking format & preferences
+  // Creative mood & preferences
   const [flavorMood, setFlavorMood] = useState<FlavorMoodId | null>(null);
-  const [cookingFormat, setCookingFormat] = useState<CookingFormatId>('any-pan');
   const [countryOrigin, setCountryOrigin] = useState(syncedCountryOrigin || 'all');
   const [cuisineType, setCuisineType] = useState(syncedCuisineType || 'အားလုံး');
   const [activePersona, setActivePersona] = useState<GuidedPersonaId | undefined>(cookingPersona);
@@ -307,19 +278,17 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
   const buildActiveDietaryString = useCallback(
     (extraTwist?: string) => {
       const moodMeta = FLAVOR_MOODS.find((m) => m.id === flavorMood);
-      const formatMeta = COOKING_FORMATS.find((f) => f.id === cookingFormat);
       const parts = [
         isLowCalorieOnly
           ? 'Low Calorie Diet Mode, strictly under 350 kcal per serving, minimal oil, steamed or clear broth.'
           : '',
         moodMeta ? moodMeta.promptHint : '',
-        formatMeta?.promptHint || '',
         customChefNote.trim(),
         extraTwist || '',
       ].filter(Boolean);
       return parts.join(' | ');
     },
-    [cookingFormat, customChefNote, flavorMood, isLowCalorieOnly]
+    [customChefNote, flavorMood, isLowCalorieOnly]
   );
 
   // Allow CookTogetherPage "Remix Twist" button to trigger a creative variation immediately
@@ -950,44 +919,22 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
         </div>
       )}
 
-      {/* How Are You Cooking Today? + Optional Chef Note */}
-      <div className="pt-4 border-t border-[#2C2621]/10 space-y-3">
+      {/* Optional Chef Note */}
+      <div className="pt-4 border-t border-[#2C2621]/10 space-y-2.5">
         <span className="ivory-label block">
-          {isMy ? 'ဘယ်လိုပုံစံ ချက်စားမလဲ (Cooking Format)' : 'How Are You Cooking Today?'}
+          {isMy ? 'စားဖိုမှူးသို့ အထူးမှတ်ချက် (Optional)' : 'Chef’s Note (Optional)'}
         </span>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {COOKING_FORMATS.map((fmt) => {
-            const active = cookingFormat === fmt.id;
-            return (
-              <button
-                key={fmt.id}
-                type="button"
-                onClick={() => setCookingFormat(fmt.id)}
-                className={`px-3 py-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer text-left min-h-[40px] ${
-                  active
-                    ? 'bg-[#2C2621] text-[#FFFFF0] border-[#2C2621]'
-                    : 'bg-white/75 hover:bg-[#C19A6B]/12 text-[#2C2621]/80 border-[#2C2621]/15'
-                }`}
-              >
-                {isMy ? fmt.labelMy : fmt.labelEn}
-              </button>
-            );
-          })}
-        </div>
-
-        <div>
-          <input
-            type="text"
-            value={customChefNote}
-            onChange={(e) => setCustomChefNote(e.target.value)}
-            placeholder={
-              isMy
-                ? 'အထူးမှတ်ချက် (ဥပမာ - အစပ်လျှော့မယ်၊ ထမင်းကြော်ပုံစံ၊ မီးဖိုမရှိလို့...)'
-                : 'Optional note (e.g., extra spicy, no fish sauce, crispy topping...)'
-            }
-            className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-[#2C2621]/15 bg-white/75 text-[#2C2621] placeholder:text-[#2C2621]/40 focus:outline-none focus:border-[#2C2621]"
-          />
-        </div>
+        <input
+          type="text"
+          value={customChefNote}
+          onChange={(e) => setCustomChefNote(e.target.value)}
+          placeholder={
+            isMy
+              ? 'အထူးမှတ်ချက် (ဥပမာ - အစပ်လျှော့မယ်၊ ထမင်းကြော်ပုံစံ၊ မီးဖိုမရှိလို့...)'
+              : 'Optional note (e.g., extra spicy, no fish sauce, crispy topping...)'
+          }
+          className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-[#2C2621]/15 bg-white/75 text-[#2C2621] placeholder:text-[#2C2621]/40 focus:outline-none focus:border-[#2C2621]"
+        />
       </div>
 
       {/* Time & Servings (2-column, Chef Engine removed!) */}
@@ -1131,7 +1078,6 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
   );
 
   const activeMoodMeta = FLAVOR_MOODS.find((m) => m.id === flavorMood) || null;
-  const activeFormatMeta = COOKING_FORMATS.find((f) => f.id === cookingFormat) || COOKING_FORMATS[0];
 
   // SPLIT OPTION-PICKING LAYOUT (Dedicated "Let's Cook Something Together!" page)
   if (isSplit) {
@@ -1182,15 +1128,9 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
             </div>
 
             {/* Live Meal Vibe Summary Metadata */}
-            {(activeMoodMeta || cookingFormat !== 'any-pan') && (
+            {activeMoodMeta && (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#8A673D] font-medium">
-                {activeMoodMeta && (
-                  <span>{isMy ? activeMoodMeta.labelMy : activeMoodMeta.labelEn}</span>
-                )}
-                {activeMoodMeta && cookingFormat !== 'any-pan' && <span aria-hidden="true">·</span>}
-                {cookingFormat !== 'any-pan' && (
-                  <span>{isMy ? activeFormatMeta.labelMy : activeFormatMeta.labelEn}</span>
-                )}
+                <span>{isMy ? activeMoodMeta.labelMy : activeMoodMeta.labelEn}</span>
               </div>
             )}
 
