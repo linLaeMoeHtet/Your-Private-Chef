@@ -1,6 +1,6 @@
 # Your Private Chef
 
-**Your Private Chef** is an AI-powered, multilingual culinary assistant web application that turns ingredients in your kitchen (or photos of your fridge and pantry) into tailored recipes, curated regional meal sets, live calorie and macro breakdowns, and hands-free cooking guidance—complete with Google Sign-In and Cloud Firestore recipe sync.
+**Your Private Chef** is an AI-powered, multilingual culinary assistant web application that turns ingredients in your kitchen (or photos of your fridge and pantry) into tailored recipes, curated regional meal sets, live calorie and macro breakdowns, and hands-free cooking guidance—complete with Google Sign-In and Supabase PostgreSQL cloud recipe sync.
 
 ---
 
@@ -8,7 +8,7 @@
 
 ### Navigation, Accounts & Cloud Sync
 - **Streamlined Top Navigation Bar:** Direct access beside the **Your Private Chef** logo to **Your Chef**, **Healthy Picks**, and **Classic 10**, paired on the same row with **Saved Recipes**, a **7-Language Selector**, and **Sign In / Account Menu**.
-- **Google Sign-In & Cloud Firestore Sync:** Sign in with Google (Firebase Authentication) to automatically migrate guest bookmarks and sync your saved recipe collection across devices via Cloud Firestore.
+- **Google Sign-In & Supabase PostgreSQL Sync:** Sign in with Google (Firebase Authentication) to automatically migrate guest bookmarks and sync your saved recipe collection across devices via authenticated backend routes backed by **Supabase PostgreSQL**.
 - **7 Supported Languages with Responsive Script Typography:** Seamlessly switch between **Myanmar (`မြန်မာ`)**, **English**, **Thai (`ไทย`)**, **Chinese (`中文`)**, **Khmer (`ភាសាខ្មែរ`)**, **Lao (`ພາສາລາວ`)**, and **Spanish (`Español`)**, styled with `Fraunces`, `Manrope`, `IBM Plex Mono`, and multi-script `Noto Sans` fonts.
 
 ### Guided "Start Cooking" Flow (Country × Style × Profile)
@@ -43,19 +43,21 @@
 | **Styling & UI** | Tailwind CSS v4, Lucide React, Motion, 3D CSS Flip Cards |
 | **Backend Server** | Node.js, Express, `tsx`, `dotenv` |
 | **AI Integration** | Google GenAI SDK (`@google/genai` — Gemini Flash models with local fallback engine) |
-| **Auth & Database** | Firebase Authentication (Google Sign-In) & Cloud Firestore (`/users/{userId}/savedRecipes`) |
+| **Auth & Database** | Firebase Authentication (Google Sign-In + server token verification) & Supabase PostgreSQL (`user_profiles`, `saved_recipes`) |
 
 ---
 
 ## 3. Project Structure
 
 ```text
-├── server.ts                        # Express backend + Gemini AI & translation API routes
-├── firebase-blueprint.json          # Firestore data model (UserProfile, SavedRecipe)
-├── firestore.rules                  # Firestore security rules for owner-scoped user data
+├── server.ts                        # Express backend + Gemini AI & authenticated Supabase API routes
+├── supabase/schema.sql              # Supabase PostgreSQL schema & Row Level Security (RLS) policies
 └── src/
     ├── App.tsx                      # App shell, navigation, auth state, & recipe generation
-    ├── firebase.ts                  # Firebase Auth & Firestore helpers
+    ├── firebase.ts                  # Firebase Auth & authenticated Bearer fetch helper
+    ├── lib/
+    │   ├── serverAuth.ts            # Firebase ID token & Supabase JWKS JWT verification middleware
+    │   └── supabaseServer.ts        # Server-side Supabase client & recipe sanitization helpers
     ├── index.css                    # Typography, warm ivory theme tokens, & 3D flip-card utilities
     ├── components/
     │   ├── Header.tsx               # Top bar (Logo, Your Chef, Healthy Picks, Classic 10, Language, Sign In)
@@ -111,14 +113,21 @@ Copy `.env.example` to `.env`:
 cp .env.example .env
 ```
 
-Open `.env` and set your Gemini API key:
+Open `.env` (or configure Secrets in AI Studio) with your Gemini API key and Supabase credentials:
 ```env
 GEMINI_API_KEY="your_gemini_api_key_here"
 APP_URL="http://localhost:3000"
+SUPABASE_URL="https://your-project-ref.supabase.co"
+SUPABASE_PUBLISHABLE_KEY="your_supabase_publishable_key"
+SUPABASE_SECRET_KEY="your_supabase_secret_key"
+SUPABASE_JWKS_URL="https://your-project-ref.supabase.co/auth/v1/.well-known/jwks.json"
 ```
 *(Optional: You can also configure `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` in `.env`.)*
 
-### Step 3: Start the development server
+### Step 3: Initialize Supabase tables
+Run the SQL script in **`supabase/schema.sql`** inside your **Supabase Dashboard -> SQL Editor** to create the `user_profiles` and `saved_recipes` tables with Row Level Security policies.
+
+### Step 4: Start the development server
 ```bash
 npm run dev
 ```

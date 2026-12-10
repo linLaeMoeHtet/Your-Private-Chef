@@ -32,25 +32,10 @@ import {
   User,
 } from 'firebase/auth';
 import {
-  collection,
-  deleteDoc,
-  doc,
-  limit,
-  onSnapshot,
-  query,
-  setDoc,
-  where,
-} from 'firebase/firestore';
-import {
   auth,
-  db,
-  ensureUserProfile,
-  fromSavedRecipeDoc,
+  authFetch,
   googleProvider,
-  handleFirestoreError,
-  OperationType,
   toSafeRecipeDocId,
-  toSavedRecipePayload,
 } from './firebase';
 import { Recipe, GenerationResult, SupportedLanguage } from './types';
 import { generateLocalFallbackRecipes } from './utils/recipeFallback';
@@ -93,7 +78,7 @@ export default function App() {
     throw fatalError;
   }
 
-  // Bookmarks: local fallback for guests, Firestore cloud sync when signed in
+  // Bookmarks: local fallback for guests, Supabase PostgreSQL cloud sync when signed in
   const [localBookmarks, setLocalBookmarks] = useState<Recipe[]>(() => {
     try {
       const saved = localStorage.getItem('kitchen_chef_bookmarks');
@@ -103,7 +88,8 @@ export default function App() {
     }
   });
   const [cloudBookmarks, setCloudBookmarks] = useState<Recipe[]>([]);
-  const bookmarkedRecipes = user ? cloudBookmarks : localBookmarks;
+  const [cloudSyncAvailable, setCloudSyncAvailable] = useState(true);
+  const bookmarkedRecipes = user && cloudSyncAvailable ? cloudBookmarks : localBookmarks;
 
   useEffect(() => {
     try {
@@ -127,75 +113,65 @@ export default function App() {
       return;
     }
 
-    const uid = user.uid;
-    void ensureUserProfile(user).catch((err) => {
-      setFatalError(err instanceof Error ? err : new Error(String(err)));
-    });
+    let cancelled = false;
 
-    const savedPath = `users/${uid}/savedRecipes`;
-    const savedQuery = query(
-      collection(db, 'users', uid, 'savedRecipes'),
-      where('ownerId', '==', uid),
-      limit(100)
-    );
-
-    const unsubscribe = onSnapshot(
-      savedQuery,
-      (snapshot) => {
-        const docs = snapshot.docs
-          .map((docSnap) => {
-            const data = docSnap.data();
-            const createdMs =
-              data.createdAt && typeof data.createdAt.toMillis === 'function'
-                ? data.createdAt.toMillis()
-                : 0;
-            return { recipe: fromSavedRecipeDoc(data), createdMs };
-          })
-          .sort((a, b) => b.createdMs - a.createdMs)
-          .map((entry) => entry.recipe);
-        setCloudBookmarks(docs);
-      },
-      (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, savedPath);
-        } catch (wrappedErr) {
-          setFatalError(wrappedErr instanceof Error ? wrappedErr : new Error(String(wrappedErr)));
+    const loadAndSyncSupabaseBookmarks = async () => {
+      try {
+        if (localBookmarks.length > 0) {
+          const syncRes = await authFetch('/api/saved-recipes/sync', {
+            method: 'POST',
+            body: JSON.stringify({ recipes: localBookmarks.slice(0, 20) }),
+          });
+          if (syncRes.ok) {
+            const data = await syncRes.json();
+            if (!cancelled && Array.isArray(data.recipes)) {
+              setCloudSyncAvailable(true);
+              setCloudBookmarks(data.recipes);
+            }
+            return;
+          }
+          if (syncRes.status === 503) {
+            if (!cancelled) setCloudSyncAvailable(false);
+            return;
+          }
         }
-      }
-    );
 
-    return unsubscribe;
-  }, [authReady, user]);
+        const res = await authFetch('/api/saved-recipes');
+        if (res.status === 503) {
+          if (!cancelled) setCloudSyncAvailable(false);
+          return;
+        }
+        if (!res.ok) {
+          return;
+        }
+        const data = await res.json();
+        if (!cancelled && Array.isArray(data.recipes)) {
+          setCloudSyncAvailable(true);
+          setCloudBookmarks(data.recipes);
+        }
+      } catch (err) {
+        console.warn('Supabase bookmarks sync deferred:', err);
+      }
+    };
+
+    void loadAndSyncSupabaseBookmarks();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user?.uid]);
 
   const handleSignIn = async () => {
     setIsSigningIn(true);
     setErrorMessage(null);
     try {
-      const credential = await signInWithPopup(auth, googleProvider);
-      await ensureUserProfile(credential.user);
-
-      // Sync any local guest bookmarks into the signed-in user's collection
-      if (localBookmarks.length > 0) {
-        for (const recipe of localBookmarks.slice(0, 20)) {
-          const docId = toSafeRecipeDocId(recipe);
-          const docPath = `users/${credential.user.uid}/savedRecipes/${docId}`;
-          try {
-            await setDoc(
-              doc(db, 'users', credential.user.uid, 'savedRecipes', docId),
-              toSavedRecipePayload(recipe, docId, credential.user.uid)
-            );
-          } catch (err) {
-            handleFirestoreError(err, OperationType.CREATE, docPath);
-          }
-        }
-      }
+      await signInWithPopup(auth, googleProvider);
     } catch (err: unknown) {
-      const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: unknown }).code) : '';
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        return;
-      }
-      if (err instanceof Error && err.message.startsWith('{"error":')) {
-        setFatalError(err);
         return;
       }
       setErrorMessage(
@@ -218,36 +194,56 @@ export default function App() {
   };
 
   const toggleBookmark = async (recipe: Recipe) => {
-    if (user) {
+    if (user && cloudSyncAvailable) {
       const matched = cloudBookmarks.find(
         (r) => r.id === recipe.id || r.titleMy === recipe.titleMy
       );
       const docId = toSafeRecipeDocId(matched || recipe);
-      const docPath = `users/${user.uid}/savedRecipes/${docId}`;
-      const docRef = doc(db, 'users', user.uid, 'savedRecipes', docId);
+
+      // Optimistic update
+      const prevBookmarks = cloudBookmarks;
+      if (matched) {
+        setCloudBookmarks((prev) =>
+          prev.filter((r) => r.id !== matched.id && r.titleMy !== recipe.titleMy)
+        );
+      } else {
+        setCloudBookmarks((prev) => [{ ...recipe, isBookmarked: true }, ...prev]);
+      }
 
       try {
-        await ensureUserProfile(user);
-        if (matched) {
-          await deleteDoc(docRef);
-        } else {
-          await setDoc(docRef, toSavedRecipePayload(recipe, docId, user.uid));
-        }
-      } catch (err) {
-        try {
-          if (err instanceof Error && err.message.startsWith('{"error":')) {
-            throw err;
-          }
-          handleFirestoreError(
-            err,
-            matched ? OperationType.DELETE : OperationType.CREATE,
-            docPath
+        const res = matched
+          ? await authFetch(`/api/saved-recipes/${encodeURIComponent(docId)}`, {
+              method: 'DELETE',
+            })
+          : await authFetch('/api/saved-recipes', {
+              method: 'POST',
+              body: JSON.stringify({ recipe }),
+            });
+
+        if (res.status === 503) {
+          setCloudSyncAvailable(false);
+          setCloudBookmarks(prevBookmarks);
+          // Fall through to local storage below
+        } else if (!res.ok) {
+          setCloudBookmarks(prevBookmarks);
+          setErrorMessage(
+            isMy
+              ? 'ဟင်းချက်နည်း သိမ်းဆည်းရာတွင် အခက်အခဲရှိနေပါသည်။ ထပ်မံကြိုးစားကြည့်ပါ။'
+              : 'Could not update saved recipe in Supabase. Please try again.'
           );
-        } catch (wrappedErr) {
-          setFatalError(wrappedErr instanceof Error ? wrappedErr : new Error(String(wrappedErr)));
+          return;
+        } else {
+          return;
         }
+      } catch {
+        setCloudBookmarks(prevBookmarks);
+        setErrorMessage(
+          isMy
+            ? 'ဟင်းချက်နည်း သိမ်းဆည်းရာတွင် အခက်အခဲရှိနေပါသည်။ ထပ်မံကြိုးစားကြည့်ပါ။'
+            : 'Could not update saved recipe. Please try again.'
+        );
+        return;
       }
-      return;
     }
 
     setLocalBookmarks((prev) => {
@@ -261,24 +257,29 @@ export default function App() {
   };
 
   const handleRemoveBookmark = async (id: string) => {
-    if (user) {
+    if (user && cloudSyncAvailable) {
       const target = cloudBookmarks.find((r) => r.id === id) || { id, titleEn: id, titleMy: id };
       const docId = toSafeRecipeDocId(target);
-      const docPath = `users/${user.uid}/savedRecipes/${docId}`;
+      const prevBookmarks = cloudBookmarks;
+      setCloudBookmarks((prev) => prev.filter((r) => r.id !== id));
+
       try {
-        await ensureUserProfile(user);
-        await deleteDoc(doc(db, 'users', user.uid, 'savedRecipes', docId));
-      } catch (err) {
-        try {
-          if (err instanceof Error && err.message.startsWith('{"error":')) {
-            throw err;
-          }
-          handleFirestoreError(err, OperationType.DELETE, docPath);
-        } catch (wrappedErr) {
-          setFatalError(wrappedErr instanceof Error ? wrappedErr : new Error(String(wrappedErr)));
+        const res = await authFetch(`/api/saved-recipes/${encodeURIComponent(docId)}`, {
+          method: 'DELETE',
+        });
+        if (res.status === 503) {
+          setCloudSyncAvailable(false);
+          setCloudBookmarks(prevBookmarks);
+        } else if (!res.ok) {
+          setCloudBookmarks(prevBookmarks);
+          return;
+        } else {
+          return;
         }
+      } catch {
+        setCloudBookmarks(prevBookmarks);
+        return;
       }
-      return;
     }
     setLocalBookmarks((prev) => prev.filter((r) => r.id !== id));
   };

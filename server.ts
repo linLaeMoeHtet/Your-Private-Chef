@@ -7,6 +7,15 @@ import { generateLocalFallbackRecipes } from './src/utils/recipeFallback';
 import { checkFoodConflicts } from './src/utils/foodConflicts';
 import { enrichRecipeWithCalories, isRecipeLowCalorie } from './src/utils/calorieCalculator';
 import { safeParseJson } from './src/utils/safeJson';
+import { requireServerAuth, type AuthenticatedRequest } from './src/lib/serverAuth.ts';
+import {
+  buildSavedRecipeRow,
+  getSupabaseAdmin,
+  hydrateRecipeFromRow,
+  isSupabaseConfigured,
+  isSupabaseMissingTableError,
+  type SavedRecipeRow,
+} from './src/lib/supabaseServer.ts';
 
 dotenv.config();
 
@@ -617,11 +626,273 @@ Return ONLY valid JSON matching:
   }
 });
 
+// Helper to upsert authenticated user profile in Supabase
+async function upsertSupabaseUserProfile(
+  authUser: NonNullable<AuthenticatedRequest['authUser']>
+) {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return { error: new Error('Supabase not configured') };
+
+  const { error } = await supabase.from('user_profiles').upsert(
+    {
+      uid: authUser.uid,
+      display_name: authUser.displayName.slice(0, 100),
+      photo_url: authUser.photoURL.slice(0, 500),
+      email: authUser.email.slice(0, 200),
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'uid' }
+  );
+
+  return { error };
+}
+
+// Supabase Saved Recipes API (authenticated via Firebase ID token or Supabase JWKS JWT)
+app.get('/api/saved-recipes', requireServerAuth, async (req: AuthenticatedRequest, res) => {
+  if (!isSupabaseConfigured()) {
+    return res.status(503).json({
+      configured: false,
+      code: 'SUPABASE_NOT_CONFIGURED',
+      error: 'Supabase environment variables are not configured on the server.',
+    });
+  }
+
+  const supabase = getSupabaseAdmin();
+  const authUser = req.authUser!;
+  if (!supabase) {
+    return res.status(503).json({
+      configured: false,
+      code: 'SUPABASE_NOT_CONFIGURED',
+      error: 'Supabase client unavailable.',
+    });
+  }
+
+  try {
+    const { error: profileError } = await upsertSupabaseUserProfile(authUser);
+    if (profileError) {
+      if (isSupabaseMissingTableError(profileError)) {
+        return res.status(503).json({
+          configured: false,
+          code: 'SUPABASE_TABLES_MISSING',
+          error: 'Supabase tables are not initialized yet. Run supabase/schema.sql in Supabase SQL Editor.',
+        });
+      }
+      console.error('[Supabase] Profile upsert error:', profileError);
+      return res.status(500).json({ error: 'Database query failed. Please try again later.' });
+    }
+
+    const { data, error } = await supabase
+      .from('saved_recipes')
+      .select('*')
+      .eq('owner_id', authUser.uid)
+      .order('created_at', { ascending: false })
+      .limit(100);
+
+    if (error) {
+      if (isSupabaseMissingTableError(error)) {
+        return res.status(503).json({
+          configured: false,
+          code: 'SUPABASE_TABLES_MISSING',
+          error: 'Supabase tables are not initialized yet. Run supabase/schema.sql in Supabase SQL Editor.',
+        });
+      }
+      console.error('[Supabase] Saved recipes list error:', error);
+      return res.status(500).json({ error: 'Failed to load saved recipes.' });
+    }
+
+    const recipes = ((data || []) as SavedRecipeRow[]).map(hydrateRecipeFromRow);
+    return res.json({ configured: true, recipes });
+  } catch (err) {
+    console.error('[Supabase] Unexpected GET /api/saved-recipes error:', err);
+    return res.status(500).json({ error: 'Failed to load saved recipes.' });
+  }
+});
+
+app.post('/api/saved-recipes', requireServerAuth, async (req: AuthenticatedRequest, res) => {
+  if (!isSupabaseConfigured()) {
+    return res.status(503).json({
+      configured: false,
+      code: 'SUPABASE_NOT_CONFIGURED',
+      error: 'Supabase environment variables are not configured on the server.',
+    });
+  }
+
+  const supabase = getSupabaseAdmin();
+  const authUser = req.authUser!;
+  if (!supabase) {
+    return res.status(503).json({ configured: false, error: 'Supabase client unavailable.' });
+  }
+
+  const row = buildSavedRecipeRow(req.body?.recipe, authUser.uid);
+  if (!row) {
+    return res.status(400).json({ error: 'Valid recipe object with a title is required.' });
+  }
+
+  try {
+    const { error: profileError } = await upsertSupabaseUserProfile(authUser);
+    if (profileError) {
+      if (isSupabaseMissingTableError(profileError)) {
+        return res.status(503).json({
+          configured: false,
+          code: 'SUPABASE_TABLES_MISSING',
+          error: 'Supabase tables are not initialized yet.',
+        });
+      }
+      console.error('[Supabase] Profile upsert error:', profileError);
+      return res.status(500).json({ error: 'Failed to save recipe.' });
+    }
+
+    const { data, error } = await supabase
+      .from('saved_recipes')
+      .upsert(row, { onConflict: 'owner_id,id' })
+      .select('*')
+      .single();
+
+    if (error) {
+      if (isSupabaseMissingTableError(error)) {
+        return res.status(503).json({
+          configured: false,
+          code: 'SUPABASE_TABLES_MISSING',
+          error: 'Supabase tables are not initialized yet.',
+        });
+      }
+      console.error('[Supabase] Save recipe error:', error);
+      return res.status(500).json({ error: 'Failed to save recipe.' });
+    }
+
+    return res.json({
+      configured: true,
+      recipe: hydrateRecipeFromRow(data as SavedRecipeRow),
+    });
+  } catch (err) {
+    console.error('[Supabase] Unexpected POST /api/saved-recipes error:', err);
+    return res.status(500).json({ error: 'Failed to save recipe.' });
+  }
+});
+
+app.post('/api/saved-recipes/sync', requireServerAuth, async (req: AuthenticatedRequest, res) => {
+  if (!isSupabaseConfigured()) {
+    return res.status(503).json({
+      configured: false,
+      code: 'SUPABASE_NOT_CONFIGURED',
+      error: 'Supabase environment variables are not configured on the server.',
+    });
+  }
+
+  const supabase = getSupabaseAdmin();
+  const authUser = req.authUser!;
+  if (!supabase) {
+    return res.status(503).json({ configured: false, error: 'Supabase client unavailable.' });
+  }
+
+  const rawRecipes = Array.isArray(req.body?.recipes) ? req.body.recipes.slice(0, 20) : [];
+  const rows = rawRecipes
+    .map((item: unknown) => buildSavedRecipeRow(item, authUser.uid))
+    .filter((row: SavedRecipeRow | null): row is SavedRecipeRow => row !== null);
+
+  try {
+    const { error: profileError } = await upsertSupabaseUserProfile(authUser);
+    if (profileError) {
+      if (isSupabaseMissingTableError(profileError)) {
+        return res.status(503).json({
+          configured: false,
+          code: 'SUPABASE_TABLES_MISSING',
+          error: 'Supabase tables are not initialized yet.',
+        });
+      }
+      console.error('[Supabase] Profile sync error:', profileError);
+      return res.status(500).json({ error: 'Failed to sync saved recipes.' });
+    }
+
+    if (rows.length > 0) {
+      const { error: upsertError } = await supabase
+        .from('saved_recipes')
+        .upsert(rows, { onConflict: 'owner_id,id' });
+      if (upsertError) {
+        if (isSupabaseMissingTableError(upsertError)) {
+          return res.status(503).json({
+            configured: false,
+            code: 'SUPABASE_TABLES_MISSING',
+            error: 'Supabase tables are not initialized yet.',
+          });
+        }
+        console.error('[Supabase] Sync upsert error:', upsertError);
+        return res.status(500).json({ error: 'Failed to sync saved recipes.' });
+      }
+    }
+
+    const { data, error: fetchError } = await supabase
+      .from('saved_recipes')
+      .select('*')
+      .eq('owner_id', authUser.uid)
+      .order('created_at', { ascending: false })
+      .limit(100);
+
+    if (fetchError) {
+      console.error('[Supabase] Sync reload error:', fetchError);
+      return res.status(500).json({ error: 'Failed to load synced recipes.' });
+    }
+
+    const recipes = ((data || []) as SavedRecipeRow[]).map(hydrateRecipeFromRow);
+    return res.json({ configured: true, recipes });
+  } catch (err) {
+    console.error('[Supabase] Unexpected POST /api/saved-recipes/sync error:', err);
+    return res.status(500).json({ error: 'Failed to sync saved recipes.' });
+  }
+});
+
+app.delete('/api/saved-recipes/:id', requireServerAuth, async (req: AuthenticatedRequest, res) => {
+  if (!isSupabaseConfigured()) {
+    return res.status(503).json({
+      configured: false,
+      code: 'SUPABASE_NOT_CONFIGURED',
+      error: 'Supabase environment variables are not configured on the server.',
+    });
+  }
+
+  const supabase = getSupabaseAdmin();
+  const authUser = req.authUser!;
+  if (!supabase) {
+    return res.status(503).json({ configured: false, error: 'Supabase client unavailable.' });
+  }
+
+  const id = String(req.params.id || '').trim();
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) {
+    return res.status(400).json({ error: 'Invalid recipe identifier.' });
+  }
+
+  try {
+    const { error } = await supabase
+      .from('saved_recipes')
+      .delete()
+      .eq('owner_id', authUser.uid)
+      .eq('id', id);
+
+    if (error) {
+      if (isSupabaseMissingTableError(error)) {
+        return res.status(503).json({
+          configured: false,
+          code: 'SUPABASE_TABLES_MISSING',
+          error: 'Supabase tables are not initialized yet.',
+        });
+      }
+      console.error('[Supabase] Delete recipe error:', error);
+      return res.status(500).json({ error: 'Failed to remove saved recipe.' });
+    }
+
+    return res.json({ configured: true, deletedId: id });
+  } catch (err) {
+    console.error('[Supabase] Unexpected DELETE /api/saved-recipes/:id error:', err);
+    return res.status(500).json({ error: 'Failed to remove saved recipe.' });
+  }
+});
+
 // Health check
 app.get(['/api/health', '/health'], (req, res) => {
   res.json({
     status: 'ok',
     engine: 'Google Gemini Native',
+    database: isSupabaseConfigured() ? 'Supabase' : 'Local Fallback',
     geminiKeyConfigured: Boolean(process.env.GEMINI_API_KEY),
     time: new Date().toISOString(),
   });
