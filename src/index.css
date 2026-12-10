@@ -91,3 +91,72 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* 3D Ingredient Flip Card utilities */
+@layer utilities {
+  .flip-card-scene {
+    perspective: 950px;
+  }
+
+  .flip-card-inner {
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+
+  .flip-card-flipped {
+    transform: rotateY(180deg);
+  }
+
+  @media (hover: hover) {
+    .flip-card-scene:hover .flip-card-inner:not(.flip-card-flipped) {
+      transform: rotateY(10deg) translateY(-2px);
+    }
+
+    .flip-card-scene:hover .flip-card-inner.flip-card-flipped {
+      transform: rotateY(172deg) translateY(-2px);
+    }
+  }
+
+  .flip-card-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .flip-card-front {
+    transform: rotateY(0deg);
+  }
+
+  .flip-card-back {
+    transform: rotateY(180deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .flip-card-inner {
+      transition: none;
+    }
+
+    .flip-card-flipped,
+    .flip-card-back {
+      transform: none;
+    }
+
+    .flip-card-inner .flip-card-back {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .flip-card-inner.flip-card-flipped .flip-card-front {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .flip-card-inner.flip-card-flipped .flip-card-back {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+}

@@ -633,59 +633,144 @@ export const IngredientInputSection: React.FC<IngredientInputSectionProps> = ({
     </div>
   );
 
-  // Shared Categorized Tap-to-Toggle Ingredient Shelves
-  const renderIngredientOptionShelves = () => (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <span className="ivory-label">
-          {isMy
-            ? 'ကိုယ့်မှာရှိတဲ့ ပစ္စည်းတွေကို နှိပ်ပြီး ရွေးပါ (Tap to Pick)'
-            : 'Tap What You Have in Your Kitchen'}
-        </span>
-        {ingredients.length > 0 && (
-          <span className="text-[11px] font-mono tabular-nums text-[#8A673D] font-semibold">
-            {ingredients.length} {isMy ? 'မျိုး ရွေးထားသည်' : 'selected'}
-          </span>
-        )}
-      </div>
+  // Shared Categorized Tap-to-Flip Ingredient Cards
+  const renderIngredientOptionShelves = () => {
+    const getCategoryMicroLabel = (categoryId: string) => {
+      switch (categoryId) {
+        case 'meat':
+          return isMy ? 'အသား · ဥ' : 'Protein';
+        case 'veg':
+          return isMy ? 'ဟင်းရွက်' : 'Produce';
+        case 'aromatic':
+          return isMy ? 'အမွှေးအကြိုင်' : 'Aromatic';
+        default:
+          return isMy ? 'ပစ္စည်း' : 'Pantry';
+      }
+    };
 
+    return (
       <div className="space-y-4">
-        {ingredientCategories.map((cat) => (
-          <div key={cat.id} className="space-y-2">
-            <p className="text-xs font-semibold text-[#2C2621]/75">
-              {isMy ? cat.titleMy : cat.titleEn}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="ivory-label block">
+              {isMy
+                ? 'ကိုယ့်မှာရှိတဲ့ ပစ္စည်းတွေကို နှိပ်ပြီး ရွေးပါ (Tap to Pick)'
+                : 'Tap What You Have in Your Kitchen'}
+            </span>
+            <p className="text-[11px] text-[#2C2621]/55 mt-0.5">
+              {isMy
+                ? 'ကတ်လေးတွေကို နှိပ်လှန်ပြီး မီးဖိုချောင် ခြင်းထဲ ထည့်နိုင်ပါတယ်'
+                : 'Tap any card to flip it into your kitchen tray'}
             </p>
-            <div className="flex flex-wrap gap-2">
-              {cat.items.map((item) => {
-                const optionValue = isMy ? item.nameMy : item.nameEn;
-                const isSelected =
-                  ingredients.includes(item.nameMy) || ingredients.includes(item.nameEn);
-                return (
-                  <button
-                    key={item.nameEn}
-                    type="button"
-                    onClick={() => handleToggleIngredientOption(optionValue)}
-                    className={`min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
-                      isSelected
-                        ? 'bg-[#2C2621] text-[#FFFFF0] border-[#2C2621] shadow-xs'
-                        : 'bg-white/80 hover:bg-[#C19A6B]/15 text-[#2C2621]/85 border-[#2C2621]/15 hover:border-[#C19A6B]'
-                    }`}
-                  >
-                    {isSelected ? (
-                      <Check className="w-3.5 h-3.5 text-[#E5A33B] shrink-0" />
-                    ) : (
-                      <Plus className="w-3 h-3 text-[#C19A6B] shrink-0" />
-                    )}
-                    <span>{isMy ? item.nameMy : item.nameEn}</span>
-                  </button>
-                );
-              })}
-            </div>
           </div>
-        ))}
+          {ingredients.length > 0 && (
+            <span className="text-[11px] font-mono tabular-nums text-[#8A673D] font-semibold">
+              {ingredients.length} {isMy ? 'မျိုး ရွေးထားသည်' : 'selected'}
+            </span>
+          )}
+        </div>
+
+        <div className="space-y-5">
+          {ingredientCategories.map((cat) => (
+            <div key={cat.id} className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-[#2C2621]/80">
+                  {isMy ? cat.titleMy : cat.titleEn}
+                </p>
+                <span className="text-[10px] font-mono tabular-nums text-[#2C2621]/45">
+                  {cat.items.filter((i) => ingredients.includes(i.nameMy) || ingredients.includes(i.nameEn)).length}/
+                  {cat.items.length}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                {cat.items.map((item) => {
+                  const optionValue = isMy ? item.nameMy : item.nameEn;
+                  const isSelected =
+                    ingredients.includes(item.nameMy) || ingredients.includes(item.nameEn);
+                  const primaryLabel = isMy ? item.nameMy : item.nameEn;
+                  const secondaryLabel = isMy ? item.nameEn : item.nameMy;
+                  const microTag = getCategoryMicroLabel(cat.id);
+
+                  return (
+                    <button
+                      key={item.nameEn}
+                      type="button"
+                      aria-pressed={isSelected}
+                      aria-label={`${primaryLabel} (${secondaryLabel}) — ${
+                        isSelected
+                          ? isMy
+                            ? 'ရွေးထားပြီး၊ ပြန်ဖြုတ်ရန် နှိပ်ပါ'
+                            : 'selected, tap to remove'
+                          : isMy
+                          ? 'ထည့်ရန် နှိပ်ပါ'
+                          : 'tap to add'
+                      }`}
+                      onClick={() => handleToggleIngredientOption(optionValue)}
+                      className="flip-card-scene group relative w-full h-[88px] text-left cursor-pointer rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C19A6B]"
+                    >
+                      <div
+                        className={`flip-card-inner w-full h-full rounded-xl ${
+                          isSelected ? 'flip-card-flipped' : ''
+                        }`}
+                      >
+                        {/* Front Face (Unpicked) */}
+                        <div className="flip-card-face flip-card-front rounded-xl p-2.5 sm:p-3 bg-[#FFFFF0] group-hover:bg-white border border-[#2C2621]/14 group-hover:border-[#C19A6B] shadow-[0_1px_2px_rgba(44,38,33,0.05)] flex flex-col justify-between transition-colors">
+                          <div className="flex items-center justify-between gap-1">
+                            <span
+                              className={`text-[10px] text-[#8A673D]/85 truncate ${
+                                isMy ? 'font-sans font-medium' : 'font-mono uppercase tracking-wider'
+                              }`}
+                            >
+                              {microTag}
+                            </span>
+                            <span className="w-5 h-5 rounded-md bg-[#2C2621]/6 group-hover:bg-[#E5A33B]/25 flex items-center justify-center text-[#2C2621]/70 shrink-0 transition-colors">
+                              <Plus className="w-3 h-3" />
+                            </span>
+                          </div>
+                          <div className="min-w-0">
+                            <span className="block text-xs sm:text-[13px] font-bold text-[#2C2621] leading-snug truncate">
+                              {primaryLabel}
+                            </span>
+                            <span className="block text-[10px] text-[#2C2621]/50 leading-normal truncate">
+                              {secondaryLabel}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Back Face (Flipped / Picked) */}
+                        <div className="flip-card-face flip-card-back rounded-xl p-2.5 sm:p-3 bg-[#2C2621] text-[#FFFFF0] border border-[#E5A33B]/75 shadow-sm flex flex-col justify-between">
+                          <div className="flex items-center justify-between gap-1">
+                            <span
+                              className={`text-[10px] text-[#E5A33B] truncate ${
+                                isMy ? 'font-sans font-semibold' : 'font-mono uppercase tracking-wider'
+                              }`}
+                            >
+                              {isMy ? 'ခြင်းထဲထည့်ပြီး' : 'In Tray'}
+                            </span>
+                            <span className="w-5 h-5 rounded-md bg-[#E5A33B] text-[#2C2621] flex items-center justify-center shrink-0">
+                              <Check className="w-3 h-3 stroke-[2.75]" />
+                            </span>
+                          </div>
+                          <div className="min-w-0">
+                            <span className="block text-xs sm:text-[13px] font-bold text-[#FFFFF0] leading-snug truncate">
+                              {primaryLabel}
+                            </span>
+                            <span className="block text-[10px] text-[#C19A6B] leading-normal truncate">
+                              {isMy ? 'ပြန်ဖြုတ်ရန် နှိပ်ပါ' : 'Tap to remove'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   // Shared Custom Text + Camera / Photo Bar
   const renderCustomAndPhotoInput = () => (
