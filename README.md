@@ -96,7 +96,28 @@ Full recipe breakdown with per-serving/total calories, macronutrients, serving s
 
 ---
 
-## 5. Local Setup & Running
+## 5. Backend API & Supabase Architecture
+
+### Express API Endpoints (`server.ts`)
+| Endpoint | Auth | Purpose |
+| :--- | :--- | :--- |
+| `POST /api/recipe/analyze-photo` | Public | Detects visible pantry ingredients from uploaded kitchen photos via Gemini Vision. |
+| `POST /api/recipe/generate` | Public | Generates tailored recipes from pantry text or Smart Snap photos via Gemini (with local fallback). |
+| `POST /api/recipe/localize` | Public | Translates generated recipe titles, steps, and chef tips into the active UI language. |
+| `GET /api/saved-recipes` | Bearer Token | Upserts the signed-in user's profile and returns their saved recipes from Supabase. |
+| `POST /api/saved-recipes` | Bearer Token | Saves or updates a single bookmarked recipe scoped to the authenticated user. |
+| `POST /api/saved-recipes/sync` | Bearer Token | Migrates guest `localStorage` bookmarks into Supabase upon Google Sign-In. |
+| `DELETE /api/saved-recipes/:id` | Bearer Token | Deletes a saved recipe owned by the authenticated user. |
+| `GET /api/health` | Public | Reports server, Gemini key, and Supabase connection readiness. |
+
+### Database Tables (`supabase/schema.sql`)
+- **`public.user_profiles`**: Stores signed-in user identity (`uid`, `display_name`, `photo_url`, `email`, timestamps) with RLS enabled.
+- **`public.saved_recipes`**: Stores owner-scoped saved recipes (`id`, `owner_id`, metadata columns, full `recipe_data` JSONB) keyed by `(owner_id, id)` with RLS enabled.
+- **Graceful Fallback**: Guests (and environments where Supabase secrets or SQL tables are not yet initialized) seamlessly save bookmarks in browser `localStorage` until cloud sync is active.
+
+---
+
+## 6. Local Setup & Running
 
 ### Prerequisites
 - **Node.js** (v18+ or v20+ recommended) and **npm**
